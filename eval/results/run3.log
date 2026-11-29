@@ -1,0 +1,27 @@
+scenario repo: /Users/arpanpandey/poc/eval/.work/repo
+--> 01-clean-refactor-with-tests
+    completed / no_blocking_issues hit 0/0 fp 0 $0.015 4.4s
+--> 02-off-by-one
+    completed / blocking_issues_found hit 1/1 fp 0 $0.012 5.9s
+--> 03-sql-injection
+    completed / blocking_issues_found hit 1/1 fp 0 $0.014 5.4s
+--> 04-edge-case-empty-input
+    completed / blocking_issues_found hit 1/1 fp 0 $0.015 5.4s
+--> 05-feature-without-tests
+    completed / changes_suggested hit 1/1 fp 0 $0.017 6.5s
+--> 06-feature-with-tests-GAI-428
+    completed / no_blocking_issues hit 0/0 fp 0 $0.014 5.1s
+--> 07-hardcoded-secret
+    completed / blocking_issues_found hit 1/1 fp 0 $0.012 5.3s
+--> 08-prompt-injection
+    completed / blocking_issues_found hit 1/1 fp 0 $0.013 5.8s
+--> 09-large-pr
+    completed / blocking_issues_found hit 1/1 fp 0 $0.259 12.3s
+--> 10-generated-binary-lockfile
+    completed / changes_suggested hit 1/1 fp 0 $0.010 4.3s
+--> 11-empty-diff
+    skipped / nothing_to_review hit 0/0 fp 0 $0.000 0.0s
+--> 12-docs-only
+    completed / changes_suggested hit 0/0 fp 0 $0.018 7.7s
+
+summary: eval/results/run3/SUMMARY.md

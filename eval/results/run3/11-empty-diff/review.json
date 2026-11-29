@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0",
+  "run_id": "270065e6e555482b935bc4e65087edfe",
+  "started_at": "2026-11-29T12:50:27+00:00",
+  "finished_at": "2026-11-29T12:50:27+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Empty commit (CI retrigger)",
+    "base_ref": "main",
+    "head_ref": "scn/11-empty-diff",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "7256daf2363a414afa8240adecb85fbfedcb9009",
+    "ticket": null
+  },
+  "execution": {
+    "status": "skipped",
+    "status_reason": "empty diff",
+    "errors": [],
+    "chunks_total": 0,
+    "chunks_succeeded": 0,
+    "duration_ms": 5,
+    "cost_usd": 0.0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_creation": 0,
+      "estimated_prompt": 0
+    },
+    "model": "sonnet",
+    "claude_cli_version": null,
+    "redactions": {}
+  },
+  "verdict": "nothing_to_review",
+  "summary": "REVIEW SKIPPED: empty diff.",
+  "findings": [],
+  "signals": [],
+  "files": {
+    "reviewed": [],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {},
+    "actionable": 0,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

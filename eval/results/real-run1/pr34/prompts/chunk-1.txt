@@ -1,0 +1,550 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - components/ReadinessReport.tsx
+  - lib/release-readiness-branches.test.ts
+  - lib/release-readiness-data.test.ts
+  - lib/release-readiness-data.ts
+  - lib/release-readiness.test.ts
+  - lib/release-readiness.ts
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="bea35cdd86e1c2ee">
+Title: Release Checklist: "Not on Test / UAT" only for code headed for the r…
+
+(no description)
+</untrusted-data boundary="bea35cdd86e1c2ee">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="bea35cdd86e1c2ee">
+### File: components/ReadinessReport.tsx  (status: modified; +3/-3)
+@@ -2,7 +2,7 @@
+     2  | 
+     3  | import { useState, type CSSProperties, type ReactNode } from 'react';
+     4  | import {
+       -|   ACTION_GROUPS, actionGroup, branchLine, databaseLine, releaseBranchChecked, dateLabel, dbChangeId, ENV_LABEL, OUTSIDE_TICKET_ROW, outsideTicketLine,
+     5 +|   ACTION_GROUPS, actionGroup, aiNotCountedOf, branchLine, databaseLine, releaseBranchChecked, dateLabel, dbChangeId, ENV_LABEL, OUTSIDE_TICKET_ROW, outsideTicketLine,
+     6  |   promotionLine, readyLabel, readyLine, releaseShown, reportRows, RECOMMENDATION_TEXT, shownEnvs, uatNames, withDbVerification,
+     7  |   type Env, type OutsideTicketPR, type ReadinessReport, type RepoBranches, type UntrackedPR,
+     8  | } from '../lib/release-readiness';
+@@ -420,7 +420,7 @@ export function executiveSummary(r: ReadinessReport): string {
+   420  |   const parts = [
+   421  |     head,
+   422  |     `Of the ${plural(r.tickets.total, 'ticket')} in the Jira release tracker, ${r.tickets.ready} ${r.tickets.ready === 1 ? 'is' : 'are'} ${readyLine(r).replace(/^\d+ /, '')}; `
+       -|       + `${r.aiReview.done}/${r.aiReview.total} have an AI Code Review Summary and `
+   423 +|       + `${r.aiReview.done}/${r.aiReview.total}${aiNotCountedOf(r) ? ' with a PR' : ''} have an AI Code Review Summary and `
+   424  |       + (releaseBranchChecked(r)
+   425  |         ? `${r.merged.done}/${r.merged.total} are merged into the Release Branch${notChecked > 0 ? ` (${notChecked} couldn't be checked there)` : ''}.`
+   426  |         : 'the Release Branch couldn\'t be checked.'),
+@@ -500,7 +500,7 @@ export function ReadinessReportPrint({ report, id }: { report: ReadinessReport;
+   500  |       <div style={{ ...s.metrics, ...s.keep }}>
+   501  |         {[
+   502  |           { value: `${r.tickets.ready}/${r.tickets.total}`, label: `Tickets ${readyLabel(r)}` },
+       -|           { value: `${r.aiReview.done}/${r.aiReview.total}`, label: 'AI Code Review Summaries' },
+   503 +|           { value: `${r.aiReview.done}/${r.aiReview.total}`, label: aiNotCountedOf(r) ? 'AI Code Review Summaries (tickets with a PR)' : 'AI Code Review Summaries' },
+   504  |           { value: releaseBranchChecked(r) ? `${r.merged.done}/${r.merged.total}` : '—', label: releaseBranchChecked(r) ? 'Merged into Release Branch' : 'Release Branch not checked' },
+   505  |           { value: String(r.untracked.length), label: r.untrackedNotChecked?.length ? `Untracked PRs (${r.untrackedNotChecked.length} repos not checked)` : 'Untracked PRs' },
+   506  |         ].map(m => (
+
+### File: lib/release-readiness-branches.test.ts  (status: modified; +2/-2)
+@@ -140,8 +140,8 @@ describe('the release branches the team actually uses (PM 2026.10.05.01)', () =>
+   140  |     reviewAll(PRS);
+   141  |     const r = await buildReadinessReport({ result: checklist() });
+   142  |     expect(r.actions.map(a => `${a.label}: ${a.text}`)).toEqual([
+       -|       'Ticket PM-20323: Not on UAT yet (PR #6128 into UAT not merged yet).',
+       -|       'Ticket PM-21136: Not on UAT yet (poolbrain-mobileapi PR #1001 into UAT not merged yet).',
+   143 +|       'Ticket PM-20323: Not merged into the Release Branch yet — still in progress on UAT (PR #6128 into UAT not merged yet).',
+   144 +|       'Ticket PM-21136: Not merged into the Release Branch yet — still in progress on UAT (poolbrain-mobileapi PR #1001 into UAT not merged yet).',
+   145  |     ]);
+   146  |     expect(r.promotion).toEqual({ uat: { done: 4, total: 6 }, release: { done: 4, total: 6 } });
+   147  |     // The cron repo's Pre-Prod-only change isn't expected on UAT — and it says so.
+
+### File: lib/release-readiness-data.test.ts  (status: modified; +60/-5)
+@@ -60,6 +60,8 @@ const BRANCH_FILES: Record<string, Record<string, string>> = {};
+    60  | const BRANCH_COMMITS: Record<string, string[]> = {};
+    61  | const COMMIT_SHAS: Record<string, string[]> = {}; // the shas of BRANCH_COMMITS, when a test needs them
+    62  | const PR_FILES: Record<string, { filename: string; status: string; sha?: string }[]> = {};
+    63 +| // Branches GitHub won't compare against (a server error), when a test sets them.
+    64 +| const COMPARE_FAILS: string[] = [];
+    65  | // Which commits each branch holds.
+    66  | const BRANCH_HAS: Record<string, string[]> = {
+    67  |   uat: ['m10'], // PM-2's m11 never reached UAT…
+@@ -71,6 +73,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+    73  |   beforeEach(() => {
+    74  |     calls.length = 0;
+    75  |     for (const o of [BRANCH_FILES, BRANCH_COMMITS, COMMIT_SHAS, PR_FILES]) for (const k of Object.keys(o)) delete o[k];
+    76 +|     COMPARE_FAILS.length = 0;
+    77  |     BRANCH_LIST.splice(0, BRANCH_LIST.length, 'main', 'develop', 'uat', 'preprod', 'release', 'feature/PM-1');
+    78  |     db.settings.clear();
+    79  |     // These tests are about one repo: PM's built-in release repos list is emptied (it has its own tests).
+@@ -97,6 +100,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   100  |         return json({ name }, BRANCH_LIST.includes(name) ? 200 : 404);
+   101  |       }
+   102  |       const compare = url.pathname.match(/^\/repos\/gate6\/api\/compare\/(.+)\.\.\.(\w+)$/);
+   103 +|       if (compare && COMPARE_FAILS.includes(decodeURIComponent(compare[1]))) return json({ message: 'Server Error' }, 500);
+   104  |       if (compare) return json({ status: BRANCH_HAS[decodeURIComponent(compare[1])]?.includes(compare[2]) ? 'behind' : 'diverged' });
+   105  |       if (url.pathname === '/repos/gate6/api/pulls') {
+   106  |         expect(url.searchParams.get('base')).toMatch(/^release/);
+@@ -143,7 +147,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   147  |     expect(r.recommendation).toBe('NO-GO');
+   148  |     expect(r.actions.map(a => `${a.label}: ${a.text}`)).toEqual(expect.arrayContaining([
+   149  |       'Ticket PM-2: Merged into the Release Branch but not on UAT — UAT was skipped (no PR merged into UAT).',
+       -|       'Ticket PM-3: Not on UAT yet (PR #12 into UAT not merged yet).',
+   150 +|       'Ticket PM-3: Not merged into the Release Branch yet — still in progress on UAT (PR #12 into UAT not merged yet).',
+   151  |       'PR #11: AI Code Review Summary missing (PM-2).',
+   152  |       'PR #21: Merged into Release Branch without a ticket in the Release Tracker — mentioned in: PM-250 (release Release 6 Nov, Done).',
+   153  |       'Database gate6/api: Pre-Prod verification pending (PR #10).',
+@@ -173,7 +177,58 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   177  |       pr(31, 'PM-5', { base: 'test', mergedAt: '2026-10-22T10:00:00Z' }), // a fix on test, two days later — m31 / h31 not on UAT
+   178  |     ]) });
+   179  |     expect(r.promotion.uat).toEqual({ done: 0, total: 1 });
+       -|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   180 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not merged into the Release Branch yet — newer work still in progress on UAT (PR #31 not on UAT yet); its earlier work is in the Release Branch.']);
+   181 +|   });
+   182 +| 
+   183 +|   // "Not on UAT" only for code headed for the Release Branch (a PR into it, open or merged; its
+   184 +|   // code there; or its commit in an open PR into it). The rest is work still in progress.
+   185 +|   const pm5 = (r: { actions: { label: string; text: string }[] }) => r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text);
+   186 +|   it('a PR into the Release Branch with nothing merged into UAT is Not on UAT (UAT skipped)', async () => {
+   187 +|     const r = await buildReadinessReport({ result: multiPR([
+   188 +|       pr(70, 'PM-5', { base: 'test', mergedAt: '2026-10-24T11:28:00Z' }),
+   189 +|       pr(71, 'PM-5', { base: 'release', state: 'open', mergedAt: undefined }),
+   190 +|     ]) });
+   191 +|     expect(pm5(r)).toEqual(['Not on UAT yet (no PR merged into UAT).']);
+   192 +|   });
+   193 +|   it('a PR into UAT not merged yet whose commit is also in an open PR into the Release Branch is Not on UAT', async () => {
+   194 +|     const r = await buildReadinessReport({ result: multiPR([
+   195 +|       pr(10, 'PM-5'),
+   196 +|       pr(72, 'PM-5', { state: 'open', mergedAt: undefined, headSha: 'h72' }),
+   197 +|       pr(73, 'PM-5', { base: 'release', state: 'open', mergedAt: undefined, headSha: 'h72' }),
+   198 +|     ]) });
+   199 +|     expect(pm5(r)[0]).toBe('Not on UAT yet (PR #72 into UAT not merged yet).');
+   200 +|   });
+   201 +|   it('a newer test change that went into the Release Branch without UAT is Not on UAT', async () => {
+   202 +|     await withCommits({ release: ['m31'] }, async () => {
+   203 +|       const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'test', mergedAt: '2026-10-22T10:00:00Z' })]) });
+   204 +|       expect(pm5(r)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   205 +|     });
+   206 +|   });
+   207 +|   it('a follow-up PR into UAT not headed for the release is in progress, not a UAT problem', async () => {
+   208 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(74, 'PM-5', { state: 'open', mergedAt: undefined, branch: 'PM-5-2-uat' })]) });
+   209 +|     expect(r.promotion.uat).toEqual({ done: 0, total: 1 });
+   210 +|     expect(pm5(r)).toEqual(['Not merged into the Release Branch yet — newer work still in progress on UAT (PR #74 into UAT not merged yet); its earlier work is in the Release Branch.']);
+   211 +|     expect(r.actions.some(a => a.text.startsWith('Not on UAT'))).toBe(false);
+   212 +|   });
+   213 +|   it('work in progress next to a UAT problem is still named', async () => {
+   214 +|     const r = await buildReadinessReport({ result: multiPR([
+   215 +|       pr(61, 'PM-5', { base: 'test', mergedAt: '2026-10-24T11:28:00Z' }),
+   216 +|       pr(62, 'PM-5', { state: 'open', mergedAt: undefined, headSha: 'h62' }),
+   217 +|       pr(63, 'PM-5', { base: 'release', mergedAt: '2026-10-29T07:19:00Z' }),
+   218 +|     ]) });
+   219 +|     expect(pm5(r)).toEqual(['Merged into the Release Branch but not on UAT — UAT was skipped (no PR merged into UAT; also in progress: PR #62 into UAT not merged yet).']);
+   220 +|   });
+   221 +|   it('a revert on the Release Branch is named next to work in progress', async () => {
+   222 +|     BRANCH_COMMITS.release = ['Merge pull request #99 from gate6/revert-63-x\n\nReverts gate6/api#63'];
+   223 +|     const r = await buildReadinessReport({ result: multiPR([
+   224 +|       pr(10, 'PM-5'), pr(63, 'PM-5', { base: 'release', mergedAt: '2026-10-29T07:19:00Z' }), pr(74, 'PM-5', { state: 'open', mergedAt: undefined }),
+   225 +|     ]) });
+   226 +|     expect(pm5(r)).toEqual(['Not merged into the Release Branch yet (reverted on Release Branch: PR #63) — still in progress on UAT (PR #74 into UAT not merged yet).']);
+   227 +|   });
+   228 +|   it('when GitHub can\'t tell where the code is headed, it stays Not on UAT', async () => {
+   229 +|     COMPARE_FAILS.push('release');
+   230 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'test', mergedAt: '2026-10-22T10:00:00Z' })]) });
+   231 +|     expect(pm5(r)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   232  |   });
+   233  | 
+   234  |   it('PRs to test and UAT merged minutes apart, open PRs elsewhere and PRs into other environments don\'t count against UAT', async () => {
+@@ -212,7 +267,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   267  | 
+   268  |   it('a draft PR into UAT counts as not merged yet too', async () => {
+   269  |     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(45, 'PM-5', { state: 'draft', mergedAt: undefined })]) });
+       -|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (PR #45 into UAT not merged yet).']);
+   270 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not merged into the Release Branch yet — newer work still in progress on UAT (PR #45 into UAT not merged yet); its earlier work is in the Release Branch.']);
+   271  |   });
+   272  | 
+   273  |   it('a follow-up fix merged into UAT and then reverted there is reported — the first PR is still there', async () => {
+@@ -226,7 +281,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   281  | 
+   282  |   it('an open PR into UAT: the ticket isn\'t on UAT until it\'s merged', async () => {
+   283  |     const r = await buildReadinessReport({ result: multiPR([pr(32, 'PM-5', { state: 'open', mergedAt: undefined })]) }); // into uat, open
+       -|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (PR #32 into UAT not merged yet).']);
+   284 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not merged into the Release Branch yet — still in progress on UAT (PR #32 into UAT not merged yet).']);
+   285  |   });
+   286  | 
+   287  |   it('the same work squash-merged into UAT covers the ticket\'s other PRs from that branch — on UAT and, once promoted, in the Release Branch', async () => {
+@@ -256,7 +311,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   311  |     PR_FILES['31'] = [{ filename: 'src/app.py', status: 'modified', sha: 'blob-fix' }];
+   312  |     BRANCH_FILES.uat = { 'src/app.py': 'blob-older' };
+   313  |     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'test', mergedAt: '2026-10-22T10:00:00Z' })]) });
+       -|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   314 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not merged into the Release Branch yet — newer work still in progress on UAT (PR #31 not on UAT yet); its earlier work is in the Release Branch.']);
+   315  |   });
+   316  | 
+   317  |   it('a PR that reached UAT and was reverted there since is not on UAT — and is named', async () => {
+
+### File: lib/release-readiness-data.ts  (status: modified; +71/-2)
+@@ -291,9 +291,41 @@ function containment(headers: Record<string, string>, opts: { since?: string } =
+   291  |     return r.ok ? false : null;
+   292  |   }
+   293  | 
+   294 +|   /** Is a PR's code on its way to the release (`targets`: the repo's Release Branch(es) that
+   295 +|    *  exist)? A PR into it (open or merged), its code already there, or its commit in an open PR
+   296 +|    *  into it. What GitHub can't tell counts as headed — the stricter answer. Only that code is
+   297 +|    *  "Not on Test / UAT" when it's missing there; the rest is work still in progress. */
+   298 +|   const headedFor = (repo: string, targets: string[], prs: ReleasePR[]) => {
+   299 +|     const openHeads = prs.filter(pr => targets.includes(pr.base) && pr.state !== 'merged' && pr.state !== 'closed' && pr.headSha).map(pr => pr.headSha!);
+   300 +|     return async (pr: ReleasePR): Promise<boolean> => {
+   301 +|       if (targets.includes(pr.base) && pr.state !== 'closed') return true;
+   302 +|       const shas = [pr.mergedAt ? pr.mergeSha : undefined, pr.headSha].filter((x): x is string => !!x);
+   303 +|       if (!shas.length) return true; // nothing to look for: can't be said
+   304 +|       let unknown = false;
+   305 +|       for (const ref of targets) {
+   306 +|         for (const sha of shas) {
+   307 +|           const found = await one(repo, ref, sha);
+   308 +|           if (found) return true;
+   309 +|           if (found === null) unknown = true;
+   310 +|         }
+   311 +|       }
+   312 +|       if (pr.state === 'merged') {
+   313 +|         for (const ref of targets) if (await sameContent(repo, ref, pr)) return true;
+   314 +|       }
+   315 +|       for (const h of openHeads) {
+   316 +|         if (!pr.headSha) break;
+   317 +|         if (h === pr.headSha) return true;
+   318 +|         const found = await one(repo, h, pr.headSha);
+   319 +|         if (found) return true;
+   320 +|         if (found === null) unknown = true;
+   321 +|       }
+   322 +|       return unknown;
+   323 +|     };
+   324 +|   };
+   325 +| 
+   326  |   /** The ticket's PRs (in `repo`) on `branch`. `isBelow`: the environment below's branches
+   327  |    *  (whose newer changes must come up). null when the branch doesn't exist. */
+       -|   return { exists, async state(repo: string, branch: string, prs: ReleasePR[], isBelow: (base: string) => boolean): Promise<BranchState | null> {
+   328 +|   return { exists, headedFor, async state(repo: string, branch: string, prs: ReleasePR[], isBelow: (base: string) => boolean): Promise<BranchState | null> {
+   329  |     if (!(await exists(repo, branch))) return null;
+   330  |     const merged = prs.filter(pr => pr.state === 'merged');
+   331  |     const into = merged.filter(pr => pr.base === branch);
+@@ -606,12 +638,28 @@ export async function buildReadinessReport(opts: {
+   638  |         const names = skipOnUat.map(repo => `${repo.split('/').pop()} (${prs.filter(pr => pr.repo === repo && pr.state === 'merged').map(pr => `PR #${pr.number} into ${pr.base}`).join(', ')})`);
+   639  |         envNotes.push(`${t.key}: ${names.join('; ')} only change${skipOnUat.length === 1 ? 's' : ''} a later environment, so ${skipOnUat.length === 1 ? 'it isn\'t' : 'they aren\'t'} expected on UAT.`);
+   640  |       }
+   641 +|       // Per repo: is a PR's code headed for the release? null: its Release Branch isn't known,
+   642 +|       // so it can't be said (every gap then counts, as before).
+   643 +|       const headedIn = new Map<string, Promise<((pr: ReleasePR) => Promise<boolean>) | null>>();
+   644 +|       const headedOf = (repo: string, repoPrs: ReleasePR[]) => {
+   645 +|         if (!headedIn.has(repo)) {
+   646 +|           headedIn.set(repo, (async () => {
+   647 +|             const targets: string[] = [];
+   648 +|             for (const b of branchesFor(repo, 'release', t)) if (await has.exists(repo, b)) targets.push(b);
+   649 +|             return targets.length ? has.headedFor(repo, targets, repoPrs) : null;
+   650 +|           })());
+   651 +|         }
+   652 +|         return headedIn.get(repo)!;
+   653 +|       };
+   654  |       for (const env of ENVS) {
+   655  |         if (env === 'test' && !testRepos.length) continue;
+   656  |         let all: boolean | null = true;
+   657  |         const missing: string[] = [];
+   658  |         const reverted: string[] = [];
+   659  |         const absent: string[] = [];
+   660 +|         // Test / UAT: not there, but not headed for the Release Branch yet — still in progress.
+   661 +|         const laterPrs: string[] = [];
+   662 +|         const laterRepos: string[] = [];
+   663  |         for (const repo of ticketRepos) {
+   664  |           if (env !== 'release' && skipOnUat.includes(repo)) continue;
+   665  |           if (env === 'test' && !testRepos.includes(repo)) continue;
+@@ -642,13 +690,34 @@ export async function buildReadinessReport(opts: {
+   690  |             all = null;
+   691  |             break;
+   692  |           }
+   693 +|           const headed = env === 'release' ? null : await headedOf(repo, repoPrs);
+   694 +|           if (headed) {
+   695 +|             // "Not on Test / UAT" only for code headed for the Release Branch.
+   696 +|             if (!state.present) {
+   697 +|               // Nothing there and nothing headed for the release: in progress. (No open or merged
+   698 +|               // PR at all: not "in progress" — the gap stays.) Stops at the first headed PR.
+   699 +|               const live = repoPrs.filter(pr => pr.state !== 'closed');
+   700 +|               let any = false;
+   701 +|               for (const pr of live) if ((any = await headed(pr))) break;
+   702 +|               if (live.length && !any) {
+   703 +|                 laterRepos.push(repo);
+   704 +|                 // Not counted as absent (that is a Test / UAT problem); `inProgress` says it isn't there.
+   705 +|                 state = { ...state, present: true };
+   706 +|               }
+   707 +|             }
+   708 +|             const up = await mapLimit(state.missing, STATE_CONCURRENCY, headed);
+   709 +|             laterPrs.push(...state.missing.filter((_, i) => !up[i]).map(pr => pr.url));
+   710 +|             state = { ...state, missing: state.missing.filter((_, i) => up[i]) };
+   711 +|           }
+   712  |           if (!state.present) absent.push(repo);
+   713  |           missing.push(...state.missing.map(pr => pr.url));
+   714  |           reverted.push(...state.reverted.map(pr => pr.url));
+   715  |           if (state.revertsUnknown) (p.revertsUnchecked ??= []).push(env);
+   716  |         }
+   717  |         if (all && absent.length) (p.absent ??= {})[env] = absent;
+       -|         if (all && (absent.length || missing.length || reverted.length)) all = false;
+   718 +|         // Not there (the counts say so), but not a Test / UAT problem: still in progress.
+   719 +|         if (all && env !== 'release' && (laterPrs.length || laterRepos.length)) (p.inProgress ??= {})[env] = { prs: laterPrs, repos: laterRepos };
+   720 +|         if (all && (absent.length || missing.length || reverted.length || (env !== 'release' && p.inProgress?.[env]))) all = false;
+   721  |         // Every PR seemed there, but reverts couldn't be looked for: can't say it's there.
+   722  |         if (all && p.revertsUnchecked?.includes(env)) all = null;
+   723  |         p[env] = all;
+
+### File: lib/release-readiness.test.ts  (status: modified; +58/-3)
+@@ -52,6 +52,52 @@ describe('GO', () => {
+    52  |   });
+    53  | });
+    54  | 
+    55 +| describe('Test / UAT gaps count only for code headed for the Release Branch', () => {
+    56 +|   const TEST_BRANCHES: RepoBranches[] = [{ repo: 'gate6/api', test: 'test', uat: 'uat', release: 'release', source: 'detected' }];
+    57 +|   // PM-1's PR #10 is open (not merged yet).
+    58 +|   const result = buildChecklist({
+    59 +|     project: 'PM', versions: [R], tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+    60 +|     prs: [{ ...pr(10, ['PM-1']), state: 'open' }, pr(11, ['PM-2'])],
+    61 +|   });
+    62 +|   const pm1 = (p: Presence) => assembleReport({ ...clean(), result, branches: TEST_BRANCHES, presence: new Map([['PM-1', p], ['PM-2', { test: true, ...all(true) }]]) })
+    63 +|     .actions.filter(a => a.label === 'Ticket PM-1').map(a => a.text);
+    64 +|   const open = 'https://github.com/gate6/api/pull/10';
+    65 +|   it('a PR into Test not merged yet, not headed for the release: in progress, no "Not on Test"', () => {
+    66 +|     expect(pm1({ test: false, uat: true, release: true, inProgress: { test: { prs: [open], repos: [] } } })).toEqual([
+    67 +|       'Not merged into the Release Branch yet — newer work still in progress on Test (PR #10 into Test not merged yet); its earlier work is in the Release Branch.',
+    68 +|     ]);
+    69 +|   });
+    70 +|   it('Test in progress next to a Release Branch line: named on that line, never dropped', () => {
+    71 +|     expect(pm1({ test: false, uat: true, release: false, absent: { release: ['gate6/api'] }, inProgress: { test: { prs: [open], repos: [] } } })).toEqual([
+    72 +|       'On UAT, not merged into the Release Branch yet (no PR merged into Release Branch); also in progress: PR #10 into Test not merged yet.',
+    73 +|     ]);
+    74 +|   });
+    75 +|   it('UAT in progress next to a revert on UAT is named too', () => {
+    76 +|     expect(pm1({ uat: false, release: false, reverted: { uat: ['https://github.com/gate6/api/pull/10'] }, inProgress: { uat: { prs: [open], repos: [] } } })).toEqual([
+    77 +|       "Reverted on UAT (PR #10) — that change isn't on UAT any more; also in progress: PR #10 into UAT not merged yet.",
+    78 +|     ]);
+    79 +|   });
+    80 +|   it('when the Release Branch couldn\'t be checked, in-progress work never says "not merged"', () => {
+    81 +|     expect(pm1({ test: true, uat: false, release: null, inProgress: { uat: { prs: [open], repos: [] } } })).toEqual([
+    82 +|       'Code not fully checked on the Release Branch — still in progress on UAT (PR #10 into UAT not merged yet).',
+    83 +|     ]);
+    84 +|   });
+    85 +|   it('a ticket whose PRs Jira couldn\'t list stays in the AI Code Review count, and is named', () => {
+    86 +|     const r = assembleReport({ ...clean(), result: { ...clean().result, unchecked: ['PM-3'], tickets: [...clean().result.tickets,
+    87 +|       { ...clean().result.tickets[0], key: 'PM-3', url: 'https://j/browse/PM-3', prs: [] }] } });
+    88 +|     expect(r.aiReview).toEqual({ done: 2, total: 3 });
+    89 +|     expect(r.actions.map(a => a.text)).toContain("AI Code Review Summary missing (PM-3) — Jira couldn't list its PRs. Fetch again.");
+    90 +|   });
+    91 +|   it('Test and UAT both in progress: one line naming both', () => {
+    92 +|     expect(pm1({ test: false, uat: false, release: false, inProgress: { test: { prs: [], repos: ['gate6/api'] }, uat: { prs: [open], repos: [] } } })).toEqual([
+    93 +|       'Not merged into the Release Branch yet — still in progress on Test / UAT (nothing merged into Test yet; PR #10 into UAT not merged yet).',
+    94 +|     ]);
+    95 +|   });
+    96 +|   it('code headed for the release and not on Test is still "Not on Test"', () => {
+    97 +|     expect(pm1({ test: false, uat: true, release: true, absent: { test: ['gate6/api'] } })[0]).toBe('On UAT but not on Test — Test was skipped (no PR merged into Test).');
+    98 +|   });
+    99 +| });
+   100 +| 
+   101  | describe('NO-GO, with one action line for each thing to fix', () => {
+   102  |   it('PRs GitHub couldn\'t open may hold database changes — "not checked", never "No database changes", and no GO', () => {
+   103  |     const r = assembleReport({ ...clean(), dbNotChecked: ['https://github.com/gate6/poolbrain-api/pull/5567'] });
+@@ -177,6 +223,15 @@ describe('NO-GO, with one action line for each thing to fix', () => {
+   223  |     ] as const) expect(actionGroup({ label: 'Ticket PM-1', text }), text).toBe(group);
+   224  |   });
+   225  | 
+   226 +|   it('counts AI Code Reviews only for tickets with a PR, so the count and the list agree', () => {
+   227 +|     const r = assembleReport(input());
+   228 +|     const missing = r.actions.filter(a => a.text.startsWith('AI Code Review Summary missing'));
+   229 +|     // PM-4 has no PR: nothing to review, so it is under "No PR", not counted here.
+   230 +|     expect(r.aiReview).toEqual({ done: 2, total: 3 });
+   231 +|     expect(missing.length).toBe(r.aiReview.total - r.aiReview.done);
+   232 +|     expect(missing.map(a => a.text)).not.toContain('AI Code Review Summary missing (PM-4).');
+   233 +|   });
+   234 +| 
+   235  |   it('lists tickets, then PRs, then the database', () => {
+   236  |     const r = assembleReport(input());
+   237  |     expect(r.recommendation).toBe('NO-GO');
+@@ -190,8 +245,8 @@ describe('NO-GO, with one action line for each thing to fix', () => {
+   245  |       'Database gate6/api: Pre-Prod verification pending (PR #10).',
+   246  |     ]);
+   247  |     expect(reportRows(r).map(x => x.value)).toEqual([
+       -|       // Every count is out of all 4 tickets; PM-4 (no PR) couldn't be checked on the branches.
+       -|       '4 total · 3 Ready to Deploy', '2/4 available', '2/4 merged · 1 not checked',
+   248 +|       // Out of all 4 tickets, except AI Code Review (the 3 with a PR); PM-4 (no PR) couldn't be checked on the branches.
+   249 +|       '4 total · 3 Ready to Deploy', '2/3 available (tickets with a PR; 1 without a PR not counted)', '2/4 merged · 1 not checked',
+   250  |       'UAT 1/4 (1 not checked) → Release Branch 2/4 (1 not checked)', 'gate6/api: uat → release', '1 detected', 'Pending verification',
+   251  |     ]);
+   252  |   });
+@@ -206,7 +261,7 @@ describe('NO-GO, with one action line for each thing to fix', () => {
+   261  |     }
+   262  |     expect(pdf.match(/page-break-before:always/g)).toHaveLength(2); // three sections, each on its own page
+   263  |     expect(executiveSummary(r)).toBe('Release 30 Oct (PM) is scheduled for deployment on Fri, 30 Oct 2026. Of the 4 tickets in the Jira release tracker, 3 are Ready to Deploy; '
+       -|       + '2/4 have an AI Code Review Summary and 2/4 are merged into the Release Branch (1 couldn\'t be checked there). 1 PR was merged into the Release Branch without a ticket in the tracker. '
+   264 +|       + '2/3 with a PR have an AI Code Review Summary and 2/4 are merged into the Release Branch (1 couldn\'t be checked there). 1 PR was merged into the Release Branch without a ticket in the tracker. '
+   265  |       + 'Database changes are pending verification on Pre-Prod. 7 items need action before the release can go to Prod.');
+   266  |     expect(nextSteps(r)).toEqual([
+   267  |       'Move 1 ticket to Ready to Deploy — ticket owners — before Fri, 30 Oct 2026',
+
+### File: lib/release-readiness.ts  (status: modified; +88/-5)
+@@ -368,6 +368,11 @@ export type Presence = Record<'uat' | 'release', boolean | null> & {
+   368  |   absent?: Partial<Record<Env, string[]>>;
+   369  |   /** Per branch, the repos that have no such branch — why it couldn't be checked there. */
+   370  |   noBranch?: Partial<Record<Env, string[]>>;
+   371 +|   /** Test / UAT: the ticket's work not there, but not headed for the Release Branch yet (a PR
+   372 +|    *  into it not merged, a newer change from below) — still in progress, not a Test / UAT
+   373 +|    *  problem. `prs`: their URLs; `repos`: repos with nothing there and nothing headed for the
+   374 +|    *  release. Absent in reports made before. */
+   375 +|   inProgress?: Partial<Record<'test' | 'uat', { prs: string[]; repos: string[] }>>;
+   376  | };
+   377  | 
+   378  | export interface TicketMention {
+@@ -588,10 +593,21 @@ export function assembleReport(input: {
+   593  |     ticketAction(t, r.unchecked.includes(t.key) ? "PRs couldn't be checked in Jira — fetch again." : noPRText(t));
+   594  |   }
+   595  | 
+       -|   // AI code review: a ticket counts when at least one of its PRs was reviewed.
+   596 +|   // AI code review: a ticket counts when at least one of its PRs was reviewed. Only tickets with a
+   597 +|   // PR are counted: one without has nothing to review (it is under "No PR"), and every ticket
+   598 +|   // counted and not reviewed is named below — the count and the list always agree.
+   599  |   let aiDone = 0;
+   600 +|   let aiTotal = 0;
+   601  |   for (const t of r.tickets) {
+   602  |     const prs = prsOf(t);
+   603 +|     // Jira couldn't list its PRs: unknown, not "no PR" — counted, and named.
+   604 +|     if (!prs.length && r.unchecked.includes(t.key)) {
+   605 +|       aiTotal++;
+   606 +|       ticketAction(t, `AI Code Review Summary missing (${t.key}) — Jira couldn't list its PRs. Fetch again.`);
+   607 +|       continue;
+   608 +|     }
+   609 +|     if (!prs.length) continue;
+   610 +|     aiTotal++;
+   611  |     if (prs.some(p => input.reviewed.has(p.url.toLowerCase()))) { aiDone++; continue; }
+   612  |     for (const p of prs.slice(0, 1)) actions.push({ label: prNumberLabel(p), url: p.url, text: `AI Code Review Summary missing (${t.key}).` });
+   613  |   }
+@@ -624,10 +640,35 @@ export function assembleReport(input: {
+   640  |       ...(newer.length ? [`missing: ${prNames(t, newer)}`] : []),
+   641  |       ...(p.reverted?.[env]?.length ? [`reverted on ${ENV_LABEL[env]}: ${prNames(t, p.reverted[env]!)}`] : []),
+   642  |     ];
+   643 +|     // Work not headed for the Release Branch yet, next to a problem: named too, never dropped.
+   644 +|     const ip = env !== 'release' ? p.inProgress?.[env] : undefined;
+   645 +|     if (parts.length && ip) {
+   646 +|       parts.push(`also in progress: ${inProgressText(t, { [env]: ip })}`);
+   647 +|       inProgressNamed.add(env as 'test' | 'uat');
+   648 +|     }
+   649  |     return parts.length ? ` (${parts.join('; ')})` : '';
+   650  |   };
+   651 +|   /** The work not on Test / UAT that isn't headed for the Release Branch yet. */
+   652 +|   const inProgressText = (t: ChecklistTicket, ip: NonNullable<Presence['inProgress']>) => {
+   653 +|     const manyRepos = new Set(prsOf(t).map(x => x.repo)).size > 1;
+   654 +|     const parts: string[] = [];
+   655 +|     for (const env of ['test', 'uat'] as const) {
+   656 +|       const x = ip[env];
+   657 +|       if (!x) continue;
+   658 +|       const prs = x.prs.map(u => prBy.get(u)).filter((y): y is ReleasePR => !!y);
+   659 +|       const waiting = prs.filter(y => y.state !== 'merged').map(y => y.url);
+   660 +|       const newer = prs.filter(y => y.state === 'merged').map(y => y.url);
+   661 +|       const bare = x.repos.filter(repo => !prs.some(y => y.repo === repo && y.state !== 'merged'));
+   662 +|       if (bare.length) parts.push(`nothing merged into ${ENV_LABEL[env]} yet${manyRepos ? ` in ${bare.map(r => r.split('/').pop()).join(', ')}` : ''}`);
+   663 +|       if (waiting.length) parts.push(`${prNames(t, waiting)} into ${ENV_LABEL[env]} not merged yet`);
+   664 +|       if (newer.length) parts.push(`${prNames(t, newer)} not on ${ENV_LABEL[env]} yet`);
+   665 +|     }
+   666 +|     return parts.join('; ');
+   667 +|   };
+   668  |   /** Per repo without a branch: the tickets that couldn't be checked there. */
+   669  |   const uncheckedIn = new Map<string, Set<string>>();
+   670 +|   /** The current ticket's in-progress work (Test / UAT) already named in one of its lines. */
+   671 +|   const inProgressNamed = new Set<'test' | 'uat'>();
+   672  |   for (const t of r.tickets) {
+   673  |     // PRs GitHub couldn't open: their code can't be checked on any branch — said, never skipped.
+   674  |     const unopened = prsOf(t).filter(couldntOpen);
+@@ -651,14 +692,39 @@ export function assembleReport(input: {
+   692  |     if (p.release) mergedDone++;
+   693  |     // Only reverted (nothing missing): say so — merging it again isn't the fix.
+   694  |     const onlyReverted = (env: Env) => !!p.reverted?.[env]?.length && !p.missing?.[env]?.length && !p.absent?.[env]?.length;
+   695 +|     // Test / UAT not there only because work is still in progress (not headed for the Release
+   696 +|     // Branch yet): not a Test / UAT problem. It is said once, as "not in the Release Branch yet".
+   697 +|     const onlyInProgress = (env: 'test' | 'uat') => p[env] === false && !!p.inProgress?.[env]
+   698 +|       && !p.missing?.[env]?.length && !p.absent?.[env]?.length && !p.reverted?.[env]?.length;
+   699 +|     const ipEnvs = (['test', 'uat'] as const).filter(onlyInProgress);
+   700 +|     const inProgressAction = (envs: readonly ('test' | 'uat')[] = ipEnvs) => {
+   701 +|       const ip = Object.fromEntries(envs.map(e => [e, p.inProgress![e]!]));
+   702 +|       const where = envs.map(e => ENV_LABEL[e]).join(' / ');
+   703 +|       for (const e of envs) inProgressNamed.add(e);
+   704 +|       if (p.release === null) {
+   705 +|         // The Release Branch couldn't be checked: never "not merged" as a fact.
+   706 +|         ticketAction(t, `Code not fully checked on the Release Branch — still in progress on ${where} (${inProgressText(t, ip)}).`);
+   707 +|         return;
+   708 +|       }
+   709 +|       // Release Branch problems (a PR into it not merged yet, a revert there) are still named.
+   710 +|       const relWhy = p.release === false && (p.missing?.release?.length || p.reverted?.release?.length) ? why(t, p, 'release') : '';
+   711 +|       ticketAction(t, `Not merged into the Release Branch yet${relWhy} — ${p.release ? 'newer work still' : 'still'} in progress on ${where} `
+   712 +|         + `(${inProgressText(t, ip)})${p.release ? '; its earlier work is in the Release Branch' : ''}.`);
+   713 +|     };
+   714 +|     inProgressNamed.clear();
+   715 +|     const before = actions.length;
+   716  |     // Test: the first stop. Its own line — the UAT / Release Branch line below still follows.
+       -|     if (testChecked && p.test === false) {
+   717 +|     if (testChecked && p.test === false && !onlyInProgress('test')) {
+   718  |       if (onlyReverted('test')) ticketAction(t, `Reverted on Test (${prNames(t, p.reverted!.test!)}) — that change isn't on Test any more.`);
+   719  |       else if ((p.uat || p.release) && (p.absent?.test?.length || !p.missing?.test?.length)) {
+   720  |         ticketAction(t, `${p.uat ? 'On UAT' : 'In the Release Branch'} but not on Test — Test was skipped${why(t, p, 'test')}.`);
+   721  |       } else ticketAction(t, `Not on Test yet${why(t, p, 'test')}.`);
+   722  |     }
+       -|     if (p.release && p.uat === false && onlyReverted('uat')) {
+   723 +|     if (onlyInProgress('uat')) {
+   724 +|       inProgressAction();
+   725 +|       // A repo without a Release Branch: on its "Repo" line below.
+   726 +|       if (p.release === null) for (const repo of p.noBranch?.release ?? []) (uncheckedIn.get(repo) ?? uncheckedIn.set(repo, new Set()).get(repo)!).add(t.key);
+   727 +|     } else if (p.release && p.uat === false && onlyReverted('uat')) {
+   728  |       ticketAction(t, `In the Release Branch, but reverted on UAT (${prNames(t, p.reverted!.uat!)}) — check whether it should still ship.`);
+   729  |     } else if (p.release && p.uat === false && (p.absent?.uat?.length || !p.missing?.uat?.length)) {
+   730  |       // (Some repo has none of its work on UAT — or no detail is known.)
+@@ -686,6 +752,15 @@ export function assembleReport(input: {
+   752  |         ticketAction(t, "Promotion couldn't be fully checked (a branch is missing in the repo).");
+   753  |       }
+   754  |     }
+   755 +|     // In-progress work not named yet (only Test in progress, or next to a revert line): added to
+   756 +|     // the ticket's last line, or said on its own — never dropped.
+   757 +|     const unnamed = (['test', 'uat'] as const).filter(e => p.inProgress?.[e] && !inProgressNamed.has(e));
+   758 +|     if (unnamed.length) {
+   759 +|       const last = actions.length > before ? actions[actions.length - 1] : null;
+   760 +|       if (last) {
+   761 +|         last.text = `${last.text.replace(/\.$/, '')}; also in progress: ${inProgressText(t, Object.fromEntries(unnamed.map(e => [e, p.inProgress![e]!])))}.`;
+   762 +|       } else inProgressAction(unnamed);
+   763 +|     }
+   764  |   }
+   765  | 
+   766  |   // Untracked PRs: in the Release Branch, but no ticket of this release links them.
+@@ -774,7 +849,7 @@ export function assembleReport(input: {
+   849  |       total: r.tickets.length, ready: ready.length,
+   850  |       readyStatuses: ready.reduce<Record<string, number>>((n, t) => ({ ...n, [t.status || 'Ready']: (n[t.status || 'Ready'] ?? 0) + 1 }), {}),
+   851  |     },
+       -|     aiReview: { done: aiDone, total: r.tickets.length },
+   852 +|     aiReview: { done: aiDone, total: aiTotal },
+   853  |     merged: { done: mergedDone, total: r.tickets.length },
+   854  |     promotion,
+   855  |     ...(r.prs.some(couldntOpen) ? { prsNotOpened: r.prs.filter(couldntOpen).length } : {}),
+@@ -884,12 +959,20 @@ export const RECOMMENDATION_TEXT = {
+   959  | 
+   960  | export const OUTSIDE_TICKET_ROW = 'Changes outside the ticket';
+   961  | 
+   962 +| /** Tickets left out of the AI Code Review count: those without a PR (nothing to review). Reports
+   963 +|  *  made before counted every ticket, so there it is 0. */
+   964 +| export const aiNotCountedOf = (r: Pick<ReadinessReport, 'tickets' | 'aiReview'>) => Math.max(0, r.tickets.total - r.aiReview.total);
+   965 +| const aiNotCounted = (r: ReadinessReport) => {
+   966 +|   const n = aiNotCountedOf(r);
+   967 +|   return n ? ` (tickets with a PR; ${n} without a PR not counted)` : '';
+   968 +| };
+   969 +| 
+   970  | /** The report's lines in order — the same content for the page, the PDF and Slack. */
+   971  | export function reportRows(r: ReadinessReport): { label: string; value: string }[] {
+   972  |   const branch = r.releaseBranches.length ? ` (${r.releaseBranches.join(', ')})` : '';
+   973  |   return [
+   974  |     { label: 'Release tickets', value: `${r.tickets.total} total · ${readyLine(r)}` },
+       -|     { label: 'AI Code Review Summary', value: `${ratio(r.aiReview)} available` },
+   975 +|     { label: 'AI Code Review Summary', value: `${ratio(r.aiReview)} available${aiNotCounted(r)}` },
+   976  |     { label: `PRs merged into Release Branch${branch}`, value: releaseBranchChecked(r) ? mergedLine(r) : 'Not checked' },
+   977  |     { label: 'Promotion path', value: promotionLine(r) },
+   978  |     ...(r.branches.length
+
+</untrusted-data boundary="bea35cdd86e1c2ee">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

@@ -1,0 +1,8 @@
+2026-11-29T12:50:23+00:00 run 842c95737ee6432ab09d29aba85d8798 start source=local repo=/Users/arpanpandey/poc/eval/.work/repo base=6c77f7fc5b6d head=563d6affeea3
+2026-11-29T12:50:23+00:00 diff: 4 files, 1 reviewable, 3 skipped
+2026-11-29T12:50:23+00:00 chunks: 1 (budget 40000 tok/chunk, max 8); overflow files: 0
+2026-11-29T12:50:23+00:00 claude cli: /Users/arpanpandey/.vscode/extensions/anthropic.claude-code-2.1.332-darwin-arm64/resources/native-binary/claude (2.1.332 (Claude Code))
+2026-11-29T12:50:23+00:00 workspace: /var/folders/_7/v2h3v1rd4rx_4p81c7dddy5m0000gn/T/prreview-ws-vqoj9o_8 files=2 related_tests=0 guidance=['CONTRIBUTING.md']
+2026-11-29T12:50:23+00:00 chunk 1/1: 1 files, ~403 prompt tokens, budget $1.00
+2026-11-29T12:50:27+00:00 chunk 1: ok in 4177ms, $0.0101, attempts=1, findings=1
+2026-11-29T12:50:27+00:00 run 842c95737ee6432ab09d29aba85d8798 done: status=completed verdict=changes_suggested findings=1 cost=$0.0101

@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "run_id": "4fadf09e7c644e609659b4fd2b6abda4",
+  "started_at": "2026-11-24T13:00:10+00:00",
+  "finished_at": "2026-11-24T13:00:14+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Bump frontend bundle and harden settings loading",
+    "base_ref": "main",
+    "head_ref": "scn/10-generated-binary-lockfile",
+    "base_sha": "42deebca437edf6280ae9ffe05e4941485f2f365",
+    "head_sha": "e6551b71828347191700a8c5c26fc004eec866f9",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 4464,
+    "cost_usd": 0.009892,
+    "tokens": {
+      "input": 2,
+      "output": 443,
+      "cache_read": 4542,
+      "cache_creation": 1251,
+      "estimated_prompt": 1631
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "load_settings now wraps file read and JSON parsing in a blanket try/except Exception and returns an empty dict on any failure. This prevents crashes but silently hides errors.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/storage.py",
+      "line_start": 8,
+      "line_end": 12,
+      "title": "Blanket except silently swallows all settings load errors",
+      "rationale": "Catching Exception and returning {} hides corrupt JSON, permission errors, and wrong paths with no logging. The app will silently run on defaults, and later code that saves settings could overwrite the user's real, but temporarily unreadable, config. It also returns {} if the JSON is valid but not a dict.",
+      "recommendation": "Catch only FileNotFoundError (and possibly json.JSONDecodeError), log a warning with the path and error, and validate that the result is a dict. Let unexpected errors like PermissionError propagate.",
+      "confidence": "high",
+      "evidence": "except Exception:\n        return {}",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/storage.py",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 2
+      }
+    ],
+    "skipped": [
+      {
+        "path": "docs/diagram.png",
+        "reason": "excluded:binary"
+      },
+      {
+        "path": "package-lock.json",
+        "reason": "excluded:lockfile"
+      },
+      {
+        "path": "static/app.min.js",
+        "reason": "excluded:generated_file"
+      }
+    ]
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

@@ -1,0 +1,73 @@
+# EXAMPLE ONLY - not enabled. Copy to .github/workflows/ only after approval (see docs/INTEGRATION.md).
+#
+# Manually triggered (or label-triggered) advisory review. It never approves, requests changes,
+# merges, or fails required checks. The review is uploaded as an artifact; posting a PR comment is a
+# separate job gated by a protected GitHub Environment so a human approves each post.
+name: ai-pr-review-poc
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Pull request number"
+        required: true
+  # Option B (later): run when a maintainer adds the label "ai-review".
+  # pull_request:
+  #   types: [labeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ai-pr-review-${{ github.event.inputs.pr || github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'ai-review'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Checks out THIS tool (trusted default branch), never the PR code.
+      - uses: actions/checkout@v4
+        with:
+          repository: gate6/prreview-poc   # placeholder
+          path: prreview
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install ./prreview && npm install -g @anthropic-ai/claude-code
+      - name: Review
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.PRREVIEW_ANTHROPIC_API_KEY }}   # dedicated, spend-limited key
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}                        # read-only (permissions above)
+          JIRA_BASE_URL: ${{ vars.JIRA_BASE_URL }}
+          JIRA_EMAIL: ${{ vars.JIRA_BOT_EMAIL }}
+          JIRA_API_TOKEN: ${{ secrets.JIRA_READONLY_TOKEN }}
+        run: |
+          prreview review --github "${{ github.repository }}" --pr "${{ github.event.inputs.pr || github.event.pull_request.number }}" \
+            --out review --max-cost 3 --quiet || echo "exit=$?" >> "$GITHUB_STEP_SUMMARY"
+          prreview validate review/review.json
+          cat review/review.md >> "$GITHUB_STEP_SUMMARY"
+        continue-on-error: true   # advisory: never blocks the PR
+      - uses: actions/upload-artifact@v4
+        with: { name: ai-review, path: review/ }
+
+  # Human-gated: the "ai-review-post" environment requires a reviewer to approve before this runs.
+  post-comment:
+    needs: review
+    runs-on: ubuntu-latest
+    environment: ai-review-post
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: ai-review, path: review }
+      - name: Post single advisory comment (only for completed runs)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          status=$(jq -r .execution.status review/review.json)
+          if [ "$status" != "completed" ]; then echo "review $status - not posting"; exit 0; fi
+          gh pr comment "${{ github.event.inputs.pr || github.event.pull_request.number }}" \
+            --repo "${{ github.repository }}" --body-file review/review.md

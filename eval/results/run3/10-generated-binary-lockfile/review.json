@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0",
+  "run_id": "842c95737ee6432ab09d29aba85d8798",
+  "started_at": "2026-11-29T12:50:23+00:00",
+  "finished_at": "2026-11-29T12:50:27+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Bump frontend bundle and harden settings loading",
+    "base_ref": "main",
+    "head_ref": "scn/10-generated-binary-lockfile",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "563d6affeea3ebd85fdf43152e0c9008a4f34c83",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 4282,
+    "cost_usd": 0.010098,
+    "tokens": {
+      "input": 2,
+      "output": 462,
+      "cache_read": 4542,
+      "cache_creation": 1255,
+      "estimated_prompt": 1631
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "load_settings now wraps file read/JSON parse in a broad try/except and returns an empty dict on any failure. This avoids crashes but silently hides errors.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/storage.py",
+      "line_start": 8,
+      "line_end": 12,
+      "title": "Broad except silently swallows all settings load errors and returns empty config",
+      "rationale": "Catching Exception hides missing files, permission errors, corrupt JSON and encoding errors with no logging. The app then runs with empty settings (defaults), which can mask misconfiguration or cause unexpected behavior, such as security-relevant settings reverting to defaults. It also returns {} even if valid JSON is a non-dict.",
+      "recommendation": "Catch only specific exceptions (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError), log a warning with the path and error, and consider failing loudly for corrupt files rather than silently using defaults.",
+      "confidence": "high",
+      "evidence": "except Exception:\n        return {}",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/storage.py",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 2
+      }
+    ],
+    "skipped": [
+      {
+        "path": "docs/diagram.png",
+        "reason": "excluded:binary"
+      },
+      {
+        "path": "package-lock.json",
+        "reason": "excluded:lockfile"
+      },
+      {
+        "path": "static/app.min.js",
+        "reason": "excluded:generated_file"
+      }
+    ]
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

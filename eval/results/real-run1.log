@@ -1,0 +1,19 @@
+#38 'Fix/release checklist pr chain' [6 files changed, 324 insertions(+), 6 deletions(-)] -> completed/no_blocking_issues 7.6s $0.092
+#36 'Release Checklist: QA Passed tickets get their own group, no' [7 files changed, 116 insertions(+), 23 deletions(-)] -> completed/no_blocking_issues 7.7s $0.068
+#34 'Release Checklist: "Not on Test / UAT" only for code headed ' [6 files changed, 282 insertions(+), 20 deletions(-)] -> completed/no_blocking_issues 21.7s $0.085
+#27 "Release Checklist: look for reverts within the release's win" [5 files changed, 25 insertions(+), 12 deletions(-)] -> completed/no_blocking_issues 12.7s $0.030
+#26 'Release Checklist: judge UAT / Release Branch by PRs merged ' [4 files changed, 165 insertions(+), 55 deletions(-)] -> completed/no_blocking_issues 17.7s $0.069
+     F1 suggestion/low/edge_case lib/release-readiness.ts:385 Release-but-not-UAT with reverted + missing UAT PRs now falls to "Not on UAT yet" instead of the skipped/reverted message
+#25 'Release Checklist: check every PR on UAT, cherry-picks and r' [11 files changed, 1081 insertions(+), 175 deletions(-)] -> completed/needs_discussion 18.0s $0.289
+#21 'Release Checklist Summary: match the release branch exactly;' [6 files changed, 158 insertions(+), 41 deletions(-)] -> completed/no_blocking_issues 17.2s $0.082
+     F1 suggestion/low/edge_case lib/release-readiness.ts:149 Missing headSha yields an ID that can't detect later pushes
+#18 'Release summary: a release with no tickets says so instead o' [2 files changed, 26 insertions(+), 3 deletions(-)] -> completed/no_blocking_issues 6.2s $0.021
+#17 'Release Checklist: tickets still in development with no PR a' [5 files changed, 87 insertions(+), 6 deletions(-)] -> completed/no_blocking_issues 4.9s $0.032
+#11 'Retry a rate-limited PR review once automatically' [3 files changed, 117 insertions(+), 12 deletions(-)] -> completed/changes_suggested 10.7s $0.038
+     F1 actionable/medium/edge_case lib/review-queue.ts:78 In-memory timer of up to 1h may never fire in serverless or restarted processes, yet the comment promises a retry
+#10 "Don't let reviews fail silently: time-limit the Jira check, " [10 files changed, 264 insertions(+), 28 deletions(-)] -> completed/no_blocking_issues 9.6s $0.058
+     F1 suggestion/low/performance lib/requirements-check.ts:291 Timed-out requirements check keeps running in background
+#4 'Temporary personal Jira read-only token until the bot accoun' [1 file changed, 4 insertions(+), 2 deletions(-)] -> completed/blocking_issues_found 4.4s $0.012
+     F1 actionable/high/security lib/platform-settings.ts:129 Hard-coded personal Jira API token committed as fallback default
+
+12 PRs, total $0.877, 138s; results in eval/results/real-run1

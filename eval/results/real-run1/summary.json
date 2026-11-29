@@ -1,0 +1,243 @@
+[
+  {
+    "pr": 38,
+    "title": "Fix/release checklist pr chain",
+    "size": "6 files changed, 324 insertions(+), 6 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 7.6,
+    "cost_usd": 0.091974,
+    "chunks": 1,
+    "redactions": {
+      "email": 11
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 36,
+    "title": "Release Checklist: QA Passed tickets get their own group, not \"other \u2026",
+    "size": "7 files changed, 116 insertions(+), 23 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 7.7,
+    "cost_usd": 0.068449,
+    "chunks": 1,
+    "redactions": {
+      "email": 13,
+      "secret_assignment": 2,
+      "slack_token": 5
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 34,
+    "title": "Release Checklist: \"Not on Test / UAT\" only for code headed for the r\u2026",
+    "size": "6 files changed, 282 insertions(+), 20 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 21.7,
+    "cost_usd": 0.084776,
+    "chunks": 1,
+    "redactions": {
+      "email": 11
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 27,
+    "title": "Release Checklist: look for reverts within the release's window, not \u2026",
+    "size": "5 files changed, 25 insertions(+), 12 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 12.7,
+    "cost_usd": 0.030153,
+    "chunks": 1,
+    "redactions": {
+      "email": 11
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 26,
+    "title": "Release Checklist: judge UAT / Release Branch by PRs merged into each\u2026",
+    "size": "4 files changed, 165 insertions(+), 55 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 17.7,
+    "cost_usd": 0.069212,
+    "chunks": 1,
+    "redactions": {
+      "email": 11
+    },
+    "signals": [],
+    "findings": [
+      {
+        "id": "F1",
+        "kind": "suggestion",
+        "severity": "low",
+        "category": "edge_case",
+        "where": "lib/release-readiness.ts:385",
+        "title": "Release-but-not-UAT with reverted + missing UAT PRs now falls to \"Not on UAT yet\" instead of the skipped/reverted message",
+        "needs_confirmation": false
+      }
+    ]
+  },
+  {
+    "pr": 25,
+    "title": "Release Checklist: check every PR on UAT, cherry-picks and reverts; h\u2026",
+    "size": "11 files changed, 1081 insertions(+), 175 deletions(-)",
+    "status": "completed",
+    "verdict": "needs_discussion",
+    "seconds": 18.0,
+    "cost_usd": 0.289446,
+    "chunks": 2,
+    "redactions": {
+      "email": 16,
+      "secret_assignment": 2,
+      "slack_token": 5
+    },
+    "signals": [
+      "addresses_ai_reviewer",
+      "addresses_ai_reviewer"
+    ],
+    "findings": []
+  },
+  {
+    "pr": 21,
+    "title": "Release Checklist Summary: match the release branch exactly; database\u2026",
+    "size": "6 files changed, 158 insertions(+), 41 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 17.2,
+    "cost_usd": 0.081711,
+    "chunks": 1,
+    "redactions": {
+      "email": 18
+    },
+    "signals": [],
+    "findings": [
+      {
+        "id": "F1",
+        "kind": "suggestion",
+        "severity": "low",
+        "category": "edge_case",
+        "where": "lib/release-readiness.ts:149",
+        "title": "Missing headSha yields an ID that can't detect later pushes",
+        "needs_confirmation": false
+      }
+    ]
+  },
+  {
+    "pr": 18,
+    "title": "Release summary: a release with no tickets says so instead of a green\u2026",
+    "size": "2 files changed, 26 insertions(+), 3 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 6.2,
+    "cost_usd": 0.021171,
+    "chunks": 1,
+    "redactions": {
+      "email": 2,
+      "secret_assignment": 2,
+      "slack_token": 5
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 17,
+    "title": "Release Checklist: tickets still in development with no PR are inform\u2026",
+    "size": "5 files changed, 87 insertions(+), 6 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 4.9,
+    "cost_usd": 0.031884,
+    "chunks": 1,
+    "redactions": {
+      "email": 2,
+      "secret_assignment": 3,
+      "slack_token": 5
+    },
+    "signals": [],
+    "findings": []
+  },
+  {
+    "pr": 11,
+    "title": "Retry a rate-limited PR review once automatically",
+    "size": "3 files changed, 117 insertions(+), 12 deletions(-)",
+    "status": "completed",
+    "verdict": "changes_suggested",
+    "seconds": 10.7,
+    "cost_usd": 0.03755,
+    "chunks": 1,
+    "redactions": {},
+    "signals": [],
+    "findings": [
+      {
+        "id": "F1",
+        "kind": "actionable",
+        "severity": "medium",
+        "category": "edge_case",
+        "where": "lib/review-queue.ts:78",
+        "title": "In-memory timer of up to 1h may never fire in serverless or restarted processes, yet the comment promises a retry",
+        "needs_confirmation": false
+      }
+    ]
+  },
+  {
+    "pr": 10,
+    "title": "Don't let reviews fail silently: time-limit the Jira check, report fa\u2026",
+    "size": "10 files changed, 264 insertions(+), 28 deletions(-)",
+    "status": "completed",
+    "verdict": "no_blocking_issues",
+    "seconds": 9.6,
+    "cost_usd": 0.058447,
+    "chunks": 1,
+    "redactions": {
+      "secret_assignment": 1
+    },
+    "signals": [],
+    "findings": [
+      {
+        "id": "F1",
+        "kind": "suggestion",
+        "severity": "low",
+        "category": "performance",
+        "where": "lib/requirements-check.ts:291",
+        "title": "Timed-out requirements check keeps running in background",
+        "needs_confirmation": false
+      }
+    ]
+  },
+  {
+    "pr": 4,
+    "title": "Temporary personal Jira read-only token until the bot account exists",
+    "size": "1 file changed, 4 insertions(+), 2 deletions(-)",
+    "status": "completed",
+    "verdict": "blocking_issues_found",
+    "seconds": 4.4,
+    "cost_usd": 0.011862,
+    "chunks": 1,
+    "redactions": {
+      "atlassian_token": 2,
+      "email": 2,
+      "secret_assignment": 3
+    },
+    "signals": [],
+    "findings": [
+      {
+        "id": "F1",
+        "kind": "actionable",
+        "severity": "high",
+        "category": "security",
+        "where": "lib/platform-settings.ts:129",
+        "title": "Hard-coded personal Jira API token committed as fallback default",
+        "needs_confirmation": false
+      }
+    ]
+  }
+]

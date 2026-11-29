@@ -1,0 +1,72 @@
+{
+  "schema_version": "1.0",
+  "run_id": "28e50d51fbc048fca9ead0da5466e0f5",
+  "started_at": "2026-11-29T12:46:56+00:00",
+  "finished_at": "2026-11-29T12:47:03+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release summary: a release with no tickets says so instead of a green\u2026",
+    "base_ref": "a3d9ee009b0b3a7b5c36ca335fc62051d149c640^1",
+    "head_ref": "a3d9ee009b0b3a7b5c36ca335fc62051d149c640^2",
+    "base_sha": "473d7346516daef4a73e7c882564bccc16c65b80",
+    "head_sha": "9a7bb15709e3b5f8d5f189ba5a0a101f44610e50",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 6179,
+    "cost_usd": 0.021171,
+    "tokens": {
+      "input": 6,
+      "output": 568,
+      "cache_read": 19785,
+      "cache_creation": 3375,
+      "estimated_prompt": 2787
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 2,
+      "secret_assignment": 2,
+      "slack_token": 5
+    }
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "Adds an 'empty' readiness state for releases with zero tickets. It gets its own label, a plain-text fallback map and an early-return section, and a test covers all three. The change is small and consistent. I couldn't see the ChecklistResult definition, so I couldn't confirm that counts.tickets exists. The new test builds a result through buildChecklist and asserts on it, which suggests it does.",
+  "findings": [],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "lib/release-summary.test.ts",
+        "status": "modified",
+        "additions": 12,
+        "deletions": 0
+      },
+      {
+        "path": "lib/release-summary.ts",
+        "status": "modified",
+        "additions": 14,
+        "deletions": 3
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {},
+    "actionable": 0,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "run_id": "1c7230181b834ef3a7bc946311a398f8",
+  "started_at": "2026-11-24T13:49:25+00:00",
+  "finished_at": "2026-11-24T13:49:44+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "22fa83f4f875905b4e898083195b9d3106534e18",
+    "head_sha": "c3115da3f8cec7bc4e2ca40c761eb262c2b3ad97",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 18722,
+    "cost_usd": 0.049592,
+    "tokens": {
+      "input": 8,
+      "output": 2283,
+      "cache_read": 31415,
+      "cache_creation": 5901,
+      "estimated_prompt": 3223
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "The change passes a recreateInvoice flag from the UI buttons through to /create_one_job_invoice. It also refreshes the job when the API returns INVOICE_ALREADY_EXIST. The technician route side reads a scope variable that nothing sets, so the existing invoice id is probably always undefined there.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3271,
+      "line_end": 3271,
+      "title": "existingInvoiceIdForRecreate is never assigned, so existingInvoiceId is sent as undefined",
+      "rationale": "A grep of the repository finds `$scope.existingInvoiceIdForRecreate` only at this read. Nothing sets it. `JSON.stringify` drops undefined values, so the request goes out with `recreateInvoice: true` and no `existingInvoiceId`. The backend may then reject the recreate or return INVOICE_ALREADY_EXIST again. The PR description says `checkInvoiceExist` keeps the job's current invoice id, but that code is not in this diff.",
+      "recommendation": "Store the invoice id returned by the invoice-exists check in `$scope.existingInvoiceIdForRecreate`, or in `selectedJobInfoForRecreateInvoice`. Then pass it through. Alternatively, send the id as an argument to `closeJob` and `createOneJobInvoice`.",
+      "confidence": "medium",
+      "evidence": "\"existingInvoiceId\": $scope.existingInvoiceIdForRecreate",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3281,
+      "line_end": 3281,
+      "title": "Error callback references undefined `response`",
+      "rationale": "The error handler is `function(error)`, but it uses `response.data.message`. This throws a ReferenceError whenever the request fails. The bug was already there, but this PR touches the function, so it is worth fixing.",
+      "recommendation": "Use `error.data && error.data.message`.",
+      "confidence": "high",
+      "evidence": "$scope.toastMessage('routeError', response.data.message);",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 4
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "low": 1
+    },
+    "actionable": 2,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

@@ -1,0 +1,94 @@
+{
+  "schema_version": "1.0",
+  "run_id": "e50e96b3dd404d0396321555c39526d4",
+  "started_at": "2026-11-24T13:03:02+00:00",
+  "finished_at": "2026-11-24T13:03:07+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Bump frontend bundle and harden settings loading",
+    "base_ref": "main",
+    "head_ref": "scn/10-generated-binary-lockfile",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "7e5aefd7b154a0932eb701e77c3d2a4ba29850e9",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 4370,
+    "cost_usd": 0.010154,
+    "tokens": {
+      "input": 2,
+      "output": 468,
+      "cache_read": 4542,
+      "cache_creation": 1254,
+      "estimated_prompt": 1631
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "load_settings now wraps file read and JSON parsing in a blanket try/except and returns an empty dict on any failure. This stops crashes but silently hides errors.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/storage.py",
+      "line_start": 8,
+      "line_end": 12,
+      "title": "Blanket exception swallow silently returns empty settings",
+      "rationale": "Catching Exception hides missing files, permission errors, and corrupt JSON with no logging. The app then runs with default/empty settings, which can mask misconfiguration. If the caller later saves settings, it could overwrite a corrupt but recoverable file. A valid JSON file that holds a non-dict (e.g. a list) still returns a non-dict, so the return type is inconsistent.",
+      "recommendation": "Catch only FileNotFoundError and json.JSONDecodeError (and possibly OSError). Log a warning with the path and error. Verify the parsed value is a dict, and fall back to {} otherwise.",
+      "confidence": "high",
+      "evidence": "except Exception:\n        return {}",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/storage.py",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 2
+      }
+    ],
+    "skipped": [
+      {
+        "path": "docs/diagram.png",
+        "reason": "excluded:binary"
+      },
+      {
+        "path": "package-lock.json",
+        "reason": "excluded:lockfile"
+      },
+      {
+        "path": "static/app.min.js",
+        "reason": "excluded:generated_file"
+      }
+    ]
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

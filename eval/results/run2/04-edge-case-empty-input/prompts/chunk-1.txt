@@ -1,0 +1,54 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - app/pricing.py
+  - tests/test_pricing.py
+
+Workspace copies stored under a neutral name (report findings using the repo path):
+  - CONTRIBUTING.md -> .prreview/guidance/CONTRIBUTING.md.txt
+
+Repository guidance (from the base branch) is in .prreview/guidance/: CONTRIBUTING.md
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="66778ad8aee414f9">
+Title: SHOP-42 Add average_price helper
+
+Implements SHOP-42.
+</untrusted-data boundary="66778ad8aee414f9">
+
+Linked ticket / acceptance criteria (use to judge whether the change does what it should):
+<untrusted-data source="ticket" boundary="66778ad8aee414f9">
+SHOP-42: SHOP-42: Show average basket price
+
+SHOP-42: Show average basket price
+
+Acceptance criteria:
+- average_price(prices) returns the mean rounded to 2 dp
+- An empty list must return Decimal('0.00') (empty baskets are common)
+- Unit tests cover the new helper
+</untrusted-data boundary="66778ad8aee414f9">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="66778ad8aee414f9">
+### File: app/pricing.py  (status: modified; +4/-0)
+@@ -7,3 +7,7 @@ def apply_discount(price: Decimal, percent: int) -> Decimal:
+     7  |         raise ValueError("percent must be between 0 and 100")
+     8  |     discounted = price * (Decimal(100 - percent) / Decimal(100))
+     9  |     return discounted.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    10 +| def average_price(prices: list[Decimal]) -> Decimal:
+    11 +|     """Mean price rounded to cents."""
+    12 +|     total = sum(prices, Decimal("0"))
+    13 +|     return (total / len(prices)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+### File: tests/test_pricing.py  (status: modified; +3/-0)
+@@ -12,3 +12,6 @@ def test_discount():
+    12  | def test_invalid_percent():
+    13  |     with pytest.raises(ValueError):
+    14  |         apply_discount(Decimal("1"), 101)
+    15 +| def test_average_price():
+    16 +|     from app.pricing import average_price
+    17 +|     assert average_price([Decimal("1.00"), Decimal("2.00")]) == Decimal("1.50")
+
+</untrusted-data boundary="66778ad8aee414f9">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

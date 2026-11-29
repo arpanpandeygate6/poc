@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prreview/review_result/1.0",
+  "title": "Final machine-readable PR review result (consumed by CI / Code Review Agent)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "started_at",
+    "finished_at",
+    "pr",
+    "execution",
+    "verdict",
+    "summary",
+    "findings",
+    "signals",
+    "files",
+    "stats"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0"
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 8
+    },
+    "started_at": {
+      "type": "string"
+    },
+    "finished_at": {
+      "type": "string"
+    },
+    "pr": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "title",
+        "base_sha",
+        "head_sha"
+      ],
+      "properties": {
+        "source": {
+          "enum": [
+            "github",
+            "local"
+          ]
+        },
+        "repo": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "number": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "type": "string"
+        },
+        "base_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "head_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "base_sha": {
+          "type": "string"
+        },
+        "head_sha": {
+          "type": "string"
+        },
+        "ticket": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "status_reason",
+        "errors",
+        "chunks_total",
+        "chunks_succeeded",
+        "duration_ms",
+        "cost_usd",
+        "tokens",
+        "model",
+        "claude_cli_version"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "completed",
+            "partial",
+            "failed",
+            "skipped"
+          ],
+          "description": "completed = every reviewable file reviewed; partial = some chunks failed or files dropped for budget; failed = nothing reviewed due to errors; skipped = nothing to review (empty diff / all files excluded)."
+        },
+        "status_reason": {
+          "type": "string"
+        },
+        "errors": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "stage",
+              "type",
+              "message"
+            ],
+            "properties": {
+              "stage": {
+                "type": "string"
+              },
+              "chunk": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "type": {
+                "type": "string"
+              },
+              "message": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "chunks_total": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chunks_succeeded": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "duration_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "tokens": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "input",
+            "output",
+            "cache_read",
+            "cache_creation",
+            "estimated_prompt"
+          ],
+          "properties": {
+            "input": {
+              "type": "integer"
+            },
+            "output": {
+              "type": "integer"
+            },
+            "cache_read": {
+              "type": "integer"
+            },
+            "cache_creation": {
+              "type": "integer"
+            },
+            "estimated_prompt": {
+              "type": "integer"
+            }
+          }
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "claude_cli_version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "redactions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "verdict": {
+      "enum": [
+        "no_blocking_issues",
+        "changes_suggested",
+        "blocking_issues_found",
+        "needs_discussion",
+        "review_incomplete",
+        "review_failed",
+        "nothing_to_review"
+      ],
+      "description": "Advisory only. There is deliberately no 'passed' value; incomplete/failed runs can never look like a pass."
+    },
+    "summary": {
+      "type": "string"
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "severity",
+          "category",
+          "kind",
+          "file",
+          "line_start",
+          "line_end",
+          "title",
+          "rationale",
+          "recommendation",
+          "confidence",
+          "evidence",
+          "grounded",
+          "needs_confirmation",
+          "chunks",
+          "notes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "critical",
+              "high",
+              "medium",
+              "low",
+              "info"
+            ]
+          },
+          "category": {
+            "enum": [
+              "correctness",
+              "security",
+              "edge_case",
+              "code_quality",
+              "testing",
+              "performance"
+            ]
+          },
+          "kind": {
+            "enum": [
+              "actionable",
+              "suggestion"
+            ]
+          },
+          "file": {
+            "type": "string"
+          },
+          "line_start": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "line_end": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string"
+          },
+          "rationale": {
+            "type": "string"
+          },
+          "recommendation": {
+            "type": "string"
+          },
+          "confidence": {
+            "enum": [
+              "high",
+              "medium",
+              "low"
+            ]
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "grounded": {
+            "type": "boolean",
+            "description": "True when the cited line range touches a changed line of the PR."
+          },
+          "chunks": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "notes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "needs_confirmation": {
+            "type": "boolean",
+            "description": "Critical/high but not confirmed (low confidence or on unchanged lines next to the change). Leads to needs_discussion, not blocking."
+          }
+        }
+      }
+    },
+    "files": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reviewed",
+        "skipped"
+      ],
+      "properties": {
+        "reviewed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "status",
+              "additions",
+              "deletions"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "additions": {
+                "type": "integer"
+              },
+              "deletions": {
+                "type": "integer"
+              }
+            }
+          }
+        },
+        "skipped": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "path",
+              "reason"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "stats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "findings_by_severity",
+        "actionable",
+        "suggestions",
+        "dropped_ungrounded",
+        "duplicates_merged",
+        "downgraded",
+        "severity_capped",
+        "needs_confirmation"
+      ],
+      "properties": {
+        "findings_by_severity": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "integer"
+          }
+        },
+        "actionable": {
+          "type": "integer"
+        },
+        "suggestions": {
+          "type": "integer"
+        },
+        "dropped_ungrounded": {
+          "type": "integer"
+        },
+        "duplicates_merged": {
+          "type": "integer"
+        },
+        "downgraded": {
+          "type": "integer"
+        },
+        "severity_capped": {
+          "type": "integer"
+        },
+        "needs_confirmation": {
+          "type": "integer"
+        }
+      }
+    },
+    "signals": {
+      "type": "array",
+      "description": "Deterministic pre-scan hits: PR text addressed to the AI reviewer or overriding its instructions.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "where",
+          "file",
+          "line",
+          "excerpt"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "where": {
+            "enum": [
+              "pr_title",
+              "pr_body",
+              "ticket",
+              "added_code"
+            ]
+          },
+          "file": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "line": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "excerpt": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

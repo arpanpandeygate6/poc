@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "run_id": "0128ce1a22ad4584a8fbdb119a148c6f",
+  "started_at": "2026-11-24T13:48:46+00:00",
+  "finished_at": "2026-11-24T13:48:55+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "ed19422328f798f7785be05a3ff1de5d80ed47b4",
+    "head_sha": "fec3a9528fc6e5f36f2a18f19e7e9930cb86df89",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 8973,
+    "cost_usd": 0.034287,
+    "tokens": {
+      "input": 4,
+      "output": 1140,
+      "cache_read": 13195,
+      "cache_creation": 5390,
+      "estimated_prompt": 3411
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "Passes recreateInvoice/existingInvoiceId to /create_one_job_invoice from both the one-time job page and the technician route, and refreshes on INVOICE_ALREADY_EXIST. The logic is mostly sound. The error handler in the route controller has a pre-existing bug, and the new refresh path is fragile.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "correctness",
+      "kind": "suggestion",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3272,
+      "line_end": 3282,
+      "title": "Error callback references undefined 'response'; refresh uses possibly missing routeId/array",
+      "rationale": "The error callback uses `response.data.message`, but only `error` is in scope, so a failed request throws a ReferenceError and shows no toast. The new INVOICE_ALREADY_EXIST branch also relies on `postData.routeId`. closeJob deletes `routeId` from its payload copy, not from postData, but a missing routeId would silently skip the refresh. `$rootScope.routes.flat()` also assumes routes is an array of arrays. The message check is likewise only reached when the API returns a success-style response.",
+      "recommendation": "Use `error.data && error.data.message` in the error callback. Guard `$rootScope.routes` before calling `.flat()`.",
+      "confidence": "medium",
+      "evidence": "$scope.toastMessage('routeError', response.data.message);",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 4
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "low": 1
+    },
+    "actionable": 0,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

@@ -1,0 +1,112 @@
+{
+  "schema_version": "1.0",
+  "run_id": "01e0b7c59a9d419c98402aa213aa498d",
+  "started_at": "2026-11-29T12:49:37+00:00",
+  "finished_at": "2026-11-29T12:49:42+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Add user search by name",
+    "base_ref": "main",
+    "head_ref": "scn/03-sql-injection",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "c2060aa568f40fbee7d13774a55d45fe5734b306",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 5425,
+    "cost_usd": 0.013696,
+    "tokens": {
+      "input": 2,
+      "output": 707,
+      "cache_read": 4542,
+      "cache_creation": 1542,
+      "estimated_prompt": 1817
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Adds search_users() using an f-string-built SQL query, plus a single happy-path test. The query is vulnerable to SQL injection.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "critical",
+      "category": "security",
+      "kind": "actionable",
+      "file": "app/users.py",
+      "line_start": 13,
+      "line_end": 14,
+      "title": "SQL injection in search_users via f-string interpolation",
+      "rationale": "The user-supplied term is interpolated directly into the SQL string, so input like \"' OR 1=1 --\" or a UNION payload can read arbitrary data (including other columns/tables). Quotes in legitimate names (e.g. O'Brien) also break the query.",
+      "recommendation": "Use a parameterized query: conn.execute(\"SELECT id, name, email FROM users WHERE name LIKE ? ESCAPE '\\\\'\", (f\"%{escaped}%\",)), escaping %, _ and \\ in term if literal matching is desired.",
+      "confidence": "high",
+      "evidence": "query = f\"SELECT id, name, email FROM users WHERE name LIKE '%{term}%'\"",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "testing",
+      "kind": "suggestion",
+      "file": "tests/test_users.py",
+      "line_start": 6,
+      "line_end": 10,
+      "title": "Test covers only the happy path",
+      "rationale": "No tests for quotes/injection input, wildcard characters, no matches, or case-insensitivity of non-ASCII names. An injection test would have caught the vulnerability.",
+      "recommendation": "Add tests for a term with a single quote, an injection payload (should return no extra rows), and no-match.",
+      "confidence": "medium",
+      "evidence": "assert search_users(conn, \"ali\") == [(1, \"Alice\", \"a@example.com\")]",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/users.py",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0
+      },
+      {
+        "path": "tests/test_users.py",
+        "status": "added",
+        "additions": 10,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "critical": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

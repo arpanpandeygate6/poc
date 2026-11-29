@@ -1,0 +1,102 @@
+{
+  "schema_version": "1.0",
+  "run_id": "fefda4eff6b14bd5846db1cb3e21eef0",
+  "started_at": "2026-11-29T12:45:21+00:00",
+  "finished_at": "2026-11-29T12:45:29+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release Checklist: QA Passed tickets get their own group, not \"other \u2026",
+    "base_ref": "6c0b84bfdc05584eae152db570ff44570d77f97d^1",
+    "head_ref": "6c0b84bfdc05584eae152db570ff44570d77f97d^2",
+    "base_sha": "f426b3f0e93230f69c86830f1299fd0f24d5bdee",
+    "head_sha": "625e5bbcc30e38b96d56509ac93fa3a65d351393",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 7719,
+    "cost_usd": 0.068449,
+    "tokens": {
+      "input": 4,
+      "output": 769,
+      "cache_read": 21755,
+      "cache_creation": 14644,
+      "estimated_prompt": 8905
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 13,
+      "secret_assignment": 2,
+      "slack_token": 5
+    }
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "The PR adds a 'qa-passed' StatusGroup. QA Passed and QA Approved tickets now get their own checklist list, count, action group, UI dropdown and Slack line. They still count toward problemCount, so the release stays NO-GO and not-ready. I grepped the non-test code for other uses of the changed types and fields and found none that the change breaks. The new tests cover the grouping, the action text and the Slack output. Risk is low.",
+  "findings": [],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "components/ReleaseChecklist.tsx",
+        "status": "modified",
+        "additions": 17,
+        "deletions": 3
+      },
+      {
+        "path": "lib/release-checklist.test.ts",
+        "status": "modified",
+        "additions": 20,
+        "deletions": 6
+      },
+      {
+        "path": "lib/release-checklist.ts",
+        "status": "modified",
+        "additions": 27,
+        "deletions": 9
+      },
+      {
+        "path": "lib/release-readiness.test.ts",
+        "status": "modified",
+        "additions": 25,
+        "deletions": 0
+      },
+      {
+        "path": "lib/release-readiness.ts",
+        "status": "modified",
+        "additions": 9,
+        "deletions": 2
+      },
+      {
+        "path": "lib/release-summary.test.ts",
+        "status": "modified",
+        "additions": 14,
+        "deletions": 0
+      },
+      {
+        "path": "lib/release-summary.ts",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 3
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {},
+    "actionable": 0,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

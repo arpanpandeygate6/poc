@@ -1,0 +1,6 @@
+SHOP-42: Show average basket price
+
+Acceptance criteria:
+- average_price(prices) returns the mean rounded to 2 dp
+- An empty list must return Decimal('0.00') (empty baskets are common)
+- Unit tests cover the new helper

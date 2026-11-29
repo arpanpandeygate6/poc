@@ -1,0 +1,231 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "claude",
+  "case": "10261",
+  "run": 1,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [],
+  "dropped": [],
+  "judged": [],
+  "seconds": 23,
+  "calls": 4,
+  "inputTokens": 43351,
+  "outputTokens": 1656,
+  "costUsd": 0.1279,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:40:20.738Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "claude",
+  "case": "10261",
+  "run": 2,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [],
+  "dropped": [],
+  "judged": [],
+  "seconds": 22.2,
+  "calls": 4,
+  "inputTokens": 43352,
+  "outputTokens": 1757,
+  "costUsd": 0.028,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:40:42.938Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "claude",
+  "case": "10261",
+  "run": 3,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [],
+  "dropped": [],
+  "judged": [],
+  "seconds": 22.2,
+  "calls": 4,
+  "inputTokens": 43351,
+  "outputTokens": 1529,
+  "costUsd": 0.0258,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:41:05.170Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > P1-spinner-never-reset
+{
+  "provider": "claude",
+  "case": "P1-spinner-never-reset",
+  "run": 1,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — Please confirm: : The success handler of `createOneJobInvoice` no longer sets `$scope.creatingJobInvoice = false`, and nothing else in the file resets it on success. After any successful invoice creation (or an `INVOICE_ALREADY_EXIST` response) the flag stays `true`, so the popup buttons using `ng-disabled=\"creatingJobInvoice || closingJob\"` remain disabled. Restore `$scope.creatingJobInvoice = false;` at the start of the `.then` callback. (Not proven by the code shown — its proof (line 3271, 3273) is code this PR didn't change, so it doesn't show the PR causes it; not counted as blocking.) {logic-error}",
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — Please confirm: this PR removes `$scope.creatingJobInvoice = false;` from `createOneJobInvoice`, which still sets `$scope.creatingJobInvoice` on; it is now set back on fewer paths (1 left) — check every path that used to reset it (code check). (Not proven by the code shown — its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it; not counted as blocking.) {reset-removed}"
+  ],
+  "dropped": [
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272`: The success handler of `createOneJobInvoice` no longer sets `$scope.creatingJo — the judge couldn't confirm it: its proof (line 3271, 3273) is code this PR didn't change, so it doesn't show the PR causes it",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobInvoice = false;` from `createOneJobInvoic — the judge couldn't confirm it: its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it"
+  ],
+  "judged": [
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272`: The success handler of `createOneJobIn",
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobIn"
+  ],
+  "seconds": 35.2,
+  "calls": 5,
+  "inputTokens": 50939,
+  "outputTokens": 3427,
+  "costUsd": 0.1658,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:41:40.404Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > P2-wrong-arguments
+{
+  "provider": "claude",
+  "case": "P2-wrong-arguments",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3277` — `postData.routeId` is read inside the invoice callback. With the line 3304 bug, `postData` is a boolean, so `routeId` is `undefined` and the `INVOICE_ALREADY_EXIST` refresh never finds a route. Fixing line 3304 resolves this. {logic-error}"
+  ],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — Please confirm: `closeJob` calls `createOneJobInvoice(recreateInvoice)` but the function's signature is `(postData, recreateInvoice)`, so `postData` becomes a boolean. `postData.oneOfJobId` is `undefined`, so the request sends no jobId and `recreateInvoice` is never passed. Call `$scope.createOneJobInvoice(postData, recreateInvoice)`. (Not proven by the code shown — The call at 3304 passes only the boolean, so postData=false/true, postData.oneOfJobId is undefined, and recreateInvoice defaults to false, so the request has no jobId and never recreates the invoice; not counted as blocking.) {wrong-arguments}"
+  ],
+  "dropped": [
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — `closeJob` calls `createOneJobInvoice(recreateInvoice)`, but the signature is — correctness findings are at most High (was Critical)",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — `closeJob` calls `createOneJobInvoice(recreateInvoice)` but the function's si — the judge couldn't confirm it: The call at 3304 passes only the boolean, so postData=false/true, postData.oneOfJobId is undefined, and recreateInvoice defaults to false, so the request has no jobId and never recreates the invoice."
+  ],
+  "judged": [
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — `closeJob` calls `createOneJobInvoice",
+    "CONFIRMED Medium: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3277` — `postData.routeId` is read inside the"
+  ],
+  "seconds": 29.1,
+  "calls": 5,
+  "inputTokens": 52460,
+  "outputTokens": 2088,
+  "costUsd": 0.1584,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:42:09.553Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > P3-undefined-name
+{
+  "provider": "claude",
+  "case": "P3-undefined-name",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is not set anywhere in the code shown (the only invoice id set in this function is `$scope.invoceid`, and only after success). The \"Yes, close and create another invoice\" path therefore sends a wrong or missing `existingInvoiceId`. Use the job's actual invoice id, e.g. `$scope.oneJobModel.job.invoiceId`. {logic-error}",
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is used here but nothing defines it — not a parameter in scope, not declared, not imported, not built in: a ReferenceError when this line runs (code check) → define it or use the right name {undefined-name}"
+  ],
+  "medium": [],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3275` — Please confirm: The new `INVOICE_ALREADY_EXIST` check reads `response.data.message` with no status check. The existing 201 handling was not touched, so the check is inconsistent with the one-time-job controller and the `INVOICE_ALREADY_EXIST` reply is not clearly distinguished from a success. Confirm the API's response shape for this error. (Not proven by the code shown — Whether the API returns this message with a non-201 status or in a different shape depends on backend code that is not shown; the check itself is harmless for a success response; not counted as blocking.) {api-contract}"
+  ],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `existingInvoiceIdForRecreate` is stored on the shared `$scope` and never cle — the judge: The recreate path is only reachable via the popup, which is shown only right after line 3260 sets the id for that job, so the value is always set for the current job before use.",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3275` — The new `INVOICE_ALREADY_EXIST` check reads `response.data.message` with no s — the judge couldn't confirm it: Whether the API returns this message with a non-201 status or in a different shape depends on backend code that is not shown; the check itself is harmless for a success response."
+  ],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is not set anywhere in the",
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is used here but nothing d",
+    "REJECTED Medium: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `existingInvoiceIdForRecreate` is sto",
+    "UNSURE Low: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3275` — The new `INVOICE_ALREADY_EXIST` check"
+  ],
+  "seconds": 29.3,
+  "calls": 5,
+  "inputTokens": 54889,
+  "outputTokens": 2548,
+  "costUsd": 0.0745,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:42:38.834Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with claude > P4-id-never-set
+{
+  "provider": "claude",
+  "case": "P4-id-never-set",
+  "run": 1,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — Please confirm: `$scope.existingInvoiceIdForRecreate` is read here but no other line in this file sets it, so `existingInvoiceId` is always `undefined` and is dropped from the JSON payload. The backend gets `recreateInvoice: true` with no existing invoice id. (Not proven by the code shown — No other line in this file sets it, but a template (ng-init or ng-click) or another file could still assign it, so I need a repository-wide search; not counted as blocking.) {logic-error}"
+  ],
+  "dropped": [
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate` is read here but no other line in this  — the judge couldn't confirm it: No other line in this file sets it, but a template (ng-init or ng-click) or another file could still assign it, so I need a repository-wide search.",
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3274` — The `INVOICE_ALREADY_EXIST` check sits in the success handler, but the popup  — the judge: The finding describes intended behaviour and asks the reviewer to confirm backend behaviour; it names no concrete failing path, and the code shown does what the PR sets out to do (refresh the job status when the invoice already exists)."
+  ],
+  "judged": [
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate`",
+    "REJECTED Low: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3274` — The `INVOICE_ALREADY_EXIST` check sit"
+  ],
+  "seconds": 33.5,
+  "calls": 5,
+  "inputTokens": 48155,
+  "outputTokens": 2918,
+  "costUsd": 0.1495,
+  "models": [
+    "claude-sonnet-5-5"
+  ],
+  "at": "2026-11-29T12:43:12.330Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests) 194579ms
+   ✓ GAI-480 engine with claude > #10261 (expect: no Critical/High, same verdict every run) 67415ms
+   ✓ GAI-480 engine with claude > P1-spinner-never-reset 35234ms
+   ✓ GAI-480 engine with claude > P2-wrong-arguments 29150ms
+   ✓ GAI-480 engine with claude > P3-undefined-name 29281ms
+   ✓ GAI-480 engine with claude > P4-id-never-set 33498ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  18:09:57
+   Duration  194.94s (transform 108ms, setup 0ms, collect 153ms, tests 194.58s, environment 0ms, prepare 32ms)
+

@@ -1,0 +1,492 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - components/ReleaseChecklist.tsx
+  - lib/release-readiness-branches.test.ts
+  - lib/release-readiness-data.test.ts
+  - lib/release-readiness-data.ts
+  - lib/release-readiness.test.ts
+  - lib/release-readiness.ts
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="6db731b0815b83b2">
+Title: Fix/release checklist pr chain
+
+(no description)
+</untrusted-data boundary="6db731b0815b83b2">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="6db731b0815b83b2">
+### File: components/ReleaseChecklist.tsx  (status: modified; +50/-4)
+@@ -5,7 +5,7 @@ import {
+     5  |   addRecent, isThisWeek, QA_PASSED, LINK_VIA_LABEL, looksLikeLink, matchProjects, parseJiraLink, prLabel, projectLabel, STATUS_NAMES, thisWeekVersions, weekRange,
+     6  |   type ChecklistResult, type ChecklistTicket, type LinkVia, type PRState, type ProjectOption, type ReleasePR, type ReleaseVersion, type StatusGroup,
+     7  | } from '../lib/release-checklist';
+       -| import { parseReleaseNames, suggestReleaseName, type ReadinessReport } from '../lib/release-readiness';
+     8 +| import { ENV_LABEL, parseReleaseNames, suggestReleaseName, type PRChain, type PRChainStep, type ReadinessReport } from '../lib/release-readiness';
+     9  | import ReadinessCard, { ReadinessReportPrint, DownloadReportPdf } from './ReadinessReport';
+    10  | 
+    11  | // Release Checklist tab — one box:
+@@ -400,7 +400,7 @@ export default function ReleaseChecklist() {
+   400  |           <ReadinessReportPrint report={report} id="release-readiness-print" />
+   401  |         </div>
+   402  |       )}
+       -|       {result && <ChecklistView result={result} />}
+   403 +|       {result && <ChecklistView result={result} report={report} />}
+   404  | 
+   405  |       {!result && !busy && !error && (
+   406  |         <p className="text-xs text-muted">
+@@ -516,6 +516,50 @@ function viaOf(pr: ReleasePR, ticketKey?: string): LinkVia[] {
+   516  |   return [...new Set(links.filter(l => !ticketKey || l.ticket === ticketKey).map(l => l.via))];
+   517  | }
+   518  | 
+   519 +| const STEP_LOOK: Record<PRChainStep['state'], { icon: string; word: string; cls: string }> = {
+   520 +|   ok: { icon: '✅', word: 'there', cls: 'text-emerald-400' },
+   521 +|   missing: { icon: '❌', word: 'not there', cls: 'text-red-400' },
+   522 +|   'in-progress': { icon: '⏳', word: 'in progress', cls: 'text-amber-300' },
+   523 +|   unknown: { icon: '❔', word: "couldn't be checked", cls: 'text-muted' },
+   524 +| };
+   525 +| 
+   526 +| /** A ticket's PRs as one change moving Test → UAT → Release Branch (from the promotion check). */
+   527 +| export function PRChainView({ chain, prBy, releaseKeys, ticketKey }: {
+   528 +|   chain: PRChain; prBy: Map<string, ReleasePR>; releaseKeys: Set<string>; ticketKey: string;
+   529 +| }) {
+   530 +|   const row = (x: { url: string; notes: string[] }) => {
+   531 +|     const pr = prBy.get(x.url);
+   532 +|     return (
+   533 +|       <div key={x.url}>
+   534 +|         {pr ? <PRLink pr={pr} releaseKeys={releaseKeys} ticketKey={ticketKey} />
+   535 +|           : <a href={x.url} target="_blank" rel="noreferrer" className="font-mono text-xs text-slate-200 hover:text-white">{x.url}</a>}
+   536 +|         {x.notes.length > 0 && <p className="text-[11px] text-amber-300">⚠ {x.notes.join(' · ')}</p>}
+   537 +|       </div>
+   538 +|     );
+   539 +|   };
+   540 +|   return (
+   541 +|     <div className="space-y-2.5">
+   542 +|       <p className="text-[11px] text-slate-300">
+   543 +|         {chain.steps.map((s, i) => <span key={s.env}>{i > 0 && ' → '}{STEP_LOOK[s.state].icon} {ENV_LABEL[s.env]}</span>)}
+   544 +|       </p>
+   545 +|       {chain.steps.map(s => (
+   546 +|         <div key={s.env} className="space-y-1.5">
+   547 +|           <p className={`text-[11px] font-semibold ${STEP_LOOK[s.state].cls}`}>
+   548 +|             {ENV_LABEL[s.env]} — {STEP_LOOK[s.state].word}{s.absent ? ` (${s.absent})` : ''}{s.note ? ` — ${s.note}` : ''}
+   549 +|           </p>
+   550 +|           {s.prs.length ? s.prs.map(row) : <p className="text-[11px] text-muted">No PR into {ENV_LABEL[s.env]}</p>}
+   551 +|         </div>
+   552 +|       ))}
+   553 +|       {chain.other.length > 0 && (
+   554 +|         <div className="space-y-1.5">
+   555 +|           <p className="text-[11px] font-semibold text-muted">Other PRs (other branches, or not placed — see each PR)</p>
+   556 +|           {chain.other.map(row)}
+   557 +|         </div>
+   558 +|       )}
+   559 +|     </div>
+   560 +|   );
+   561 +| }
+   562 +| 
+   563  | function PRLink({ pr, releaseKeys, ticketKey }: { pr: ReleasePR; releaseKeys?: Set<string>; ticketKey?: string }) {
+   564  |   // Other release tickets Jira links this PR to (Jira decides, not the PR's text).
+   565  |   const others = releaseKeys ? pr.jiraLinked.filter(k => k !== ticketKey && releaseKeys.has(k)) : [];
+@@ -657,7 +701,7 @@ function Dropdown({ title, count, tone, note, children }: {
+   701  |   );
+   702  | }
+   703  | 
+       -| export function ChecklistView({ result }: { result: ChecklistResult }) {
+   704 +| export function ChecklistView({ result, report }: { result: ChecklistResult; report?: ReadinessReport | null }) {
+   705  |   const ticketBy = useMemo(() => new Map(result.tickets.map(t => [t.key, t])), [result]);
+   706  |   const prBy = useMemo(() => new Map(result.prs.map(p => [p.url, p])), [result]);
+   707  |   const releaseKeys = useMemo(() => new Set(result.tickets.map(t => t.key)), [result]);
+@@ -925,7 +969,9 @@ export function ChecklistView({ result }: { result: ChecklistResult }) {
+   969  |                       </div>
+   970  |                       {open && (
+   971  |                         <div id={listId} className="ml-3 pl-3 border-l border-border space-y-2">
+       -|                           {prsOf(t).map(pr => <PRLink key={pr.url} pr={pr} releaseKeys={releaseKeys} ticketKey={t.key} />)}
+   972 +|                           {report?.chains?.[t.key]
+   973 +|                             ? <PRChainView chain={report.chains[t.key]} prBy={prBy} releaseKeys={releaseKeys} ticketKey={t.key} />
+   974 +|                             : prsOf(t).map(pr => <PRLink key={pr.url} pr={pr} releaseKeys={releaseKeys} ticketKey={t.key} />)}
+   975  |                         </div>
+   976  |                       )}
+   977  |                       {closedNote(t)}
+
+### File: lib/release-readiness-branches.test.ts  (status: modified; +26/-1)
+@@ -42,7 +42,7 @@ vi.mock('./release-data', () => ({
+    42  | 
+    43  | import { buildChecklist, type ReleasePR, type ReleaseTicket } from './release-checklist';
+    44  | import { buildReadinessReport } from './release-readiness-data';
+       -| import { assembleReport, detectBranches, readyLabel, reportRows } from './release-readiness';
+    45 +| import { actionGroup, assembleReport, detectBranches, readyLabel, reportRows, type ReadinessReport } from './release-readiness';
+    46  | import { createElement } from 'react';
+    47  | import { renderToStaticMarkup } from 'react-dom/server';
+    48  | import { executiveSummary, ReadinessReportPrint } from '../components/ReadinessReport';
+@@ -136,6 +136,31 @@ describe('the release branches the team actually uses (PM 2026.10.05.01)', () =>
+   136  |     expect(reportRows(r).find(x => x.label === 'Branches checked')?.value).toContain('gate6/poolagency-android: uat / stage → preprod / master (no release branches — ships from these)');
+   137  |   });
+   138  | 
+   139 +|   // The PR chain is display only: on a real-shaped release it must list each PR of the ticket exactly once,
+   140 +|   // and never disagree with the ticket's action lines.
+   141 +|   const checkChains = (r: ReadinessReport, result: ReturnType<typeof checklist>) => {
+   142 +|     const chains = Object.entries(r.chains ?? {});
+   143 +|     for (const [key, chain] of chains) {
+   144 +|       const t = result.tickets.find(x => x.key === key)!;
+   145 +|       const listed = [...chain.steps.flatMap(s => s.prs), ...chain.other].map(x => x.url);
+   146 +|       expect(new Set(listed).size, `${key}: a PR listed twice`).toBe(listed.length);
+   147 +|       expect([...listed].sort(), `${key}: every PR once`).toEqual([...t.prs].sort());
+   148 +|       const groups = r.actions.filter(a => a.label === `Ticket ${key}`).map(a => ({ g: actionGroup(a), text: a.text }));
+   149 +|       const promo = groups.filter(x => ['test', 'uat', 'release', 'not-checked'].includes(x.g));
+   150 +|       if (chain.steps.some(s => s.state === 'missing')) expect(promo.length, `${key}: ❌ step without an action line`).toBeGreaterThan(0);
+   151 +|       if (chain.steps.every(s => s.state === 'ok')) expect(promo.filter(x => x.g !== 'not-checked'), `${key}: all ✅ but an action line`).toEqual([]);
+   152 +|       if (chain.steps.some(s => s.state === 'in-progress')) expect(groups.some(x => /in progress/.test(x.text)), `${key}: ⏳ step not said`).toBe(true);
+   153 +|     }
+   154 +|     return chains.length;
+   155 +|   };
+   156 +|   it('every PR chain on a real-shaped release lists each PR once and agrees with the action lines', async () => {
+   157 +|     reviewAll(PRS);
+   158 +|     const result = checklist();
+   159 +|     const r = await buildReadinessReport({ result });
+   160 +|     expect(Object.keys(r.chains ?? {}).length, 'the fixture has tickets with several PRs').toBeGreaterThan(2);
+   161 +|     expect(checkChains(r, result)).toBe(result.tickets.filter(t => t.prs.length > 1 && t.prs.some(u => result.prs.find(p => p.url === u)?.verified)).length);
+   162 +|   });
+   163 +| 
+   164  |   it('leaves only the real problems: the open PRs of PM-20323 and PM-21136 — no "branch missing", "not on UAT" or "couldn\'t be checked" for the rest', async () => {
+   165  |     reviewAll(PRS);
+   166  |     const r = await buildReadinessReport({ result: checklist() });
+
+### File: lib/release-readiness-data.test.ts  (status: modified; +38/-0)
+@@ -231,6 +231,44 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   231  |     expect(pm5(r)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   232  |   });
+   233  | 
+   234 +|   // Ticket → PR → PR: the ticket's PRs as one change moving UAT → Release Branch (this repo has no
+   235 +|   // test branch, so PRs into "test" are "other"), from the promotion check — display only.
+   236 +|   const url = (n: number) => `https://github.com/gate6/api/pull/${n}`;
+   237 +|   it('shows the team\'s one-PR-per-environment work as a chain', async () => {
+   238 +|     const r = await buildReadinessReport({ result: multiPR([
+   239 +|       pr(61, 'PM-5', { base: 'test', mergedAt: '2026-10-24T11:28:00Z' }),
+   240 +|       pr(62, 'PM-5', { base: 'uat', mergedAt: '2026-10-24T11:47:00Z' }),
+   241 +|       pr(63, 'PM-5', { base: 'release', mergedAt: '2026-10-29T07:19:00Z' }),
+   242 +|     ]) });
+   243 +|     expect(r.chains?.['PM-5']).toEqual({
+   244 +|       steps: [
+   245 +|         { env: 'uat', state: 'ok', prs: [{ url: url(62), notes: [] }] },
+   246 +|         { env: 'release', state: 'ok', prs: [{ url: url(63), notes: [] }] },
+   247 +|       ],
+   248 +|       other: [{ url: url(61), notes: [] }],
+   249 +|     });
+   250 +|   });
+   251 +|   it('a chain with UAT skipped says so on the step', async () => {
+   252 +|     const r = await buildReadinessReport({ result: multiPR([
+   253 +|       pr(61, 'PM-5', { base: 'test', mergedAt: '2026-10-24T11:28:00Z' }),
+   254 +|       pr(63, 'PM-5', { base: 'release', mergedAt: '2026-10-29T07:19:00Z' }),
+   255 +|     ]) });
+   256 +|     expect(r.chains?.['PM-5']?.steps).toEqual([
+   257 +|       { env: 'uat', state: 'missing', absent: 'nothing merged into it', prs: [] },
+   258 +|       { env: 'release', state: 'ok', prs: [{ url: url(63), notes: [] }] },
+   259 +|     ]);
+   260 +|   });
+   261 +|   it('a follow-up PR into UAT still in progress is named on its step, as the checklist says it', async () => {
+   262 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(74, 'PM-5', { state: 'open', mergedAt: undefined })]) });
+   263 +|     expect(r.chains?.['PM-5']?.steps[0]).toEqual({
+   264 +|       env: 'uat', state: 'in-progress', prs: [{ url: url(10), notes: [] }, { url: url(74), notes: ['not merged yet — in progress'] }],
+   265 +|     });
+   266 +|   });
+   267 +|   it('a newer change below that never came up is named on the PR', async () => {
+   268 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'test', mergedAt: '2026-10-22T10:00:00Z' })]) });
+   269 +|     expect(r.chains?.['PM-5']?.other).toEqual([{ url: url(31), notes: ['not on UAT yet — in progress'] }]);
+   270 +|   });
+   271 +| 
+   272  |   it('PRs to test and UAT merged minutes apart, open PRs elsewhere and PRs into other environments don\'t count against UAT', async () => {
+   273  |     const r = await buildReadinessReport({ result: multiPR([
+   274  |       pr(10, 'PM-5', { mergedAt: '2026-10-20T10:00:00Z' }), // into uat
+
+### File: lib/release-readiness-data.ts  (status: modified; +5/-0)
+@@ -632,6 +632,11 @@ export async function buildReadinessReport(opts: {
+   632  |       // Test: checked in the ticket's repos that have a test branch.
+   633  |       const testRepos = ticketRepos.filter(repo => resolved.get(repo)?.info.test);
+   634  |       const p: Presence = { ...(testRepos.length ? { test: null } : {}), uat: null, release: null, missing: {}, reverted: {} };
+   635 +|       // The branches each environment is, per repo, for THIS ticket (its own release's branch): the
+   636 +|       // PR chain files its PRs by these, so it never disagrees with the check below.
+   637 +|       // Every repo of the ticket's PRs, GitHub-verified or not, so each PR is filed by the same rule.
+   638 +|       const allRepos = [...new Set(t.prs.map(u => prBy.get(u)?.repo).filter((x): x is string => !!x))];
+   639 +|       p.branchesIn = Object.fromEntries(allRepos.map(repo => [repo, Object.fromEntries(ENVS.map(e => [e, branchesFor(repo, e, t)]))]));
+   640  |       // A repo where the ticket only changes a later environment (e.g. turning a cron on for
+   641  |       // Pre-Prod) isn't expected on UAT — when the ticket's code elsewhere goes through UAT.
+   642  |       const envOnly = ticketRepos.filter(repo => {
+
+### File: lib/release-readiness.test.ts  (status: modified; +101/-1)
+@@ -3,9 +3,10 @@ import { createElement } from 'react';
+     3  | import { renderToStaticMarkup } from 'react-dom/server';
+     4  | import { buildChecklist, type ReleasePR, type ReleaseTicket } from './release-checklist';
+     5  | import {
+       -|   actionGroup, assembleReport, databaseLine, dbChangeId, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     6 +|   actionGroup, assembleReport, databaseLine, envOfPR, prChain, type PRChain, dbChangeId, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     7  | } from './release-readiness';
+     8  | import ReadinessCard, { executiveSummary, nextSteps, ReadinessReportPrint, rowTone } from '../components/ReadinessReport';
+     9 +| import { PRChainView } from '../components/ReleaseChecklist';
+    10  | 
+    11  | // The Release Checklist Summary: the GO / NO-GO report in the release manager's format —
+    12  | // tickets ready to deploy, AI code review, merged into the Release Branch through UAT,
+@@ -52,6 +53,105 @@ describe('GO', () => {
+    53  |   });
+    54  | });
+    55  | 
+    56 +| describe('PR chain (ticket → PR → PR)', () => {
+    57 +|   const B: RepoBranches[] = [{ repo: 'gate6/api', test: 'test', uat: 'uat', release: 'release', source: 'detected' }];
+    58 +|   const P = (n: number, base: string, state: ReleasePR['state'] = 'merged'): ReleasePR => ({ ...pr(n, ['PM-1']), base, state });
+    59 +|   it('orders the PRs Test → UAT → Release Branch, other branches last, with what the check says on each', () => {
+    60 +|     const prs = [P(12, 'release'), P(10, 'test'), P(11, 'uat', 'open'), P(9, 'feature/x')];
+    61 +|     const p: Presence = { test: true, uat: false, release: true, missing: { uat: [prs[2].url] } };
+    62 +|     expect(prChain(prs, B, p, true)).toEqual({
+    63 +|       steps: [
+    64 +|         { env: 'test', state: 'ok', prs: [{ url: prs[1].url, notes: [] }] },
+    65 +|         { env: 'uat', state: 'missing', prs: [{ url: prs[2].url, notes: ['not merged yet'] }] },
+    66 +|         { env: 'release', state: 'ok', prs: [{ url: prs[0].url, notes: [] }] },
+    67 +|       ],
+    68 +|       other: [{ url: prs[3].url, notes: [] }],
+    69 +|     });
+    70 +|   });
+    71 +|   it('no Test step where Test isn\'t checked; a release copy (-npp) and ships-from branches count as the Release Branch', () => {
+    72 +|     const b: RepoBranches[] = [{ repo: 'gate6/api', uat: 'uat', release: 'release-6nov', releaseAlso: ['release-6nov-npp'], source: 'detected' }];
+    73 +|     const prs = [P(1, 'uat'), P(2, 'release-6nov-npp'), P(3, 'test')];
+    74 +|     const chain = prChain(prs, b, { uat: true, release: null }, false);
+    75 +|     expect(chain.steps.map(s => [s.env, s.state, s.prs.map(x => x.url)])).toEqual([
+    76 +|       ['uat', 'ok', [prs[0].url]], ['release', 'unknown', [prs[1].url]],
+    77 +|     ]);
+    78 +|     expect(chain.other.map(x => x.url)).toEqual([prs[2].url]);
+    79 +|     expect(envOfPR({ repo: 'gate6/app', base: 'master' }, [{ repo: 'gate6/app', uat: 'uat', release: null, shipsFrom: ['preprod', 'master'], source: 'detected' }])).toBe('release');
+    80 +|   });
+    81 +|   it('files PRs by the branches the check used for THIS ticket (its own release), not the first release\'s', () => {
+    82 +|     const b: RepoBranches[] = [{ repo: 'gate6/api', uat: 'uat', release: 'release-6nov', source: 'detected' }];
+    83 +|     const prs = [P(1, 'uat'), P(2, 'release-13nov')];
+    84 +|     const p: Presence = { uat: true, release: true, branchesIn: { 'gate6/api': { uat: ['uat'], release: ['release-13nov'] } } };
+    85 +|     const chain = prChain(prs, b, p, false);
+    86 +|     expect(chain.steps.map(s => [s.env, s.prs.map(x => x.url)])).toEqual([['uat', [prs[0].url]], ['release', [prs[1].url]]]);
+    87 +|     expect(chain.other).toEqual([]);
+    88 +|   });
+    89 +|   it('nothing merged into a step in one repo of several is named for that repo only', () => {
+    90 +|     const b: RepoBranches[] = [{ repo: 'gate6/api', uat: 'uat', release: 'release', source: 'detected' }, { repo: 'gate6/web', uat: 'uat', release: 'release', source: 'detected' }];
+    91 +|     const prs = [P(1, 'uat'), { ...P(2, 'release'), repo: 'gate6/web', url: 'https://github.com/gate6/web/pull/2' }];
+    92 +|     const chain = prChain(prs, b, { uat: false, release: true, absent: { uat: ['gate6/web'] } }, false);
+    93 +|     expect(chain.steps[0]).toMatchObject({ env: 'uat', state: 'missing', absent: 'nothing merged into it in web' });
+    94 +|   });
+    95 +|   it('a PR the check never looked at says so, so it isn\'t read as checked', () => {
+    96 +|     const prs = [P(1, 'uat'), { ...P(2, 'uat'), verified: undefined }, { ...P(3, 'uat', 'open'), verified: false }];
+    97 +|     const chain = prChain(prs, B, { test: true, uat: true, release: true }, true);
+    98 +|     expect(chain.steps[1].prs.map(x => x.notes)).toEqual([[], ['not checked on GitHub'], ["not checked — GitHub couldn't open it"]]);
+    99 +|   });
+   100 +|   it('a PR in a repo whose branches weren\'t checked says so; a Release Branch with only earlier work says so', () => {
+   101 +|     const prs = [P(1, 'uat'), { ...P(2, 'uat'), repo: 'gate6/web', url: 'https://github.com/gate6/web/pull/2' }];
+   102 +|     const p: Presence = { uat: false, release: true, inProgress: { uat: { prs: [prs[0].url], repos: [] } },
+   103 +|       branchesIn: { 'gate6/api': { uat: ['uat'], release: ['release'] }, 'gate6/web': { uat: [], release: [] } } };
+   104 +|     const chain = prChain(prs, B, p, false);
+   105 +|     expect(chain.other).toEqual([{ url: prs[1].url, notes: ["its repo's branches weren't checked"] }]);
+   106 +|     expect(chain.steps[1]).toMatchObject({ env: 'release', state: 'ok', note: 'its newer work is still in progress, not in it yet' });
+   107 +|   });
+   108 +|   it('the report carries a chain for each ticket with several PRs checked on GitHub', () => {
+   109 +|     expect(assembleReport(clean()).chains).toBeUndefined(); // one PR each
+   110 +|     const result = buildChecklist({ project: 'PM', versions: [R], tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+   111 +|       prs: [pr(10, ['PM-1']), pr(12, ['PM-1']), pr(11, ['PM-2'])] });
+   112 +|     expect(Object.keys(assembleReport({ ...clean(), result }).chains ?? {})).toEqual(['PM-1']);
+   113 +|   });
+   114 +|   it('a PR into an environment the chain doesn\'t show is "other", never dropped; an unknown target says so', () => {
+   115 +|     const prs = [P(1, 'uat'), P(2, 'test'), { ...P(3, ''), verified: false }];
+   116 +|     const chain = prChain(prs, B, { uat: true, release: true }, true); // Test not checked for this ticket
+   117 +|     expect(chain.steps.map(s => s.env)).toEqual(['uat', 'release']);
+   118 +|     expect(chain.other.map(x => [x.url, x.notes])).toEqual([[prs[1].url, []], [prs[2].url, ["not checked — GitHub couldn't open it", 'target branch unknown']]]);
+   119 +|   });
+   120 +|   it('a repo with nothing on UAT yet because work is in progress is named on the step too', () => {
+   121 +|     const b: RepoBranches[] = [{ repo: 'gate6/api', uat: 'uat', release: 'release', source: 'detected' }, { repo: 'gate6/web', uat: 'uat', release: 'release', source: 'detected' }];
+   122 +|     const prs = [P(1, 'release'), { ...P(2, 'develop'), repo: 'gate6/web', url: 'https://github.com/gate6/web/pull/2' }];
+   123 +|     const chain = prChain(prs, b, { uat: false, release: false, absent: { uat: ['gate6/api'] }, inProgress: { uat: { prs: [], repos: ['gate6/web'] } } }, false);
+   124 +|     expect(chain.steps[0].absent).toBe('nothing merged into it in api; nothing merged into it yet in web — in progress');
+   125 +|   });
+   126 +| });
+   127 +| 
+   128 +| describe('PR chain on the page', () => {
+   129 +|   it('renders every state, note, the "nothing merged" text and other PRs — and skips a PR it doesn\'t know', () => {
+   130 +|     const prs = [pr(10, ['PM-1']), { ...pr(11, ['PM-1']), state: 'open' as const, base: 'uat' }, { ...pr(12, ['PM-1']), base: 'release' }, { ...pr(9, ['PM-1']), base: 'feature/x' }];
+   131 +|     const prBy = new Map(prs.map(p => [p.url, p]));
+   132 +|     const u = (n: number) => `https://github.com/gate6/api/pull/${n}`;
+   133 +|     const chain: PRChain = {
+   134 +|       steps: [
+   135 +|         { env: 'test', state: 'ok', prs: [{ url: u(10), notes: [] }] },
+   136 +|         { env: 'uat', state: 'in-progress', absent: 'nothing merged into it yet in web — in progress', prs: [{ url: u(11), notes: ['not merged yet — in progress'] }] },
+   137 +|         { env: 'release', state: 'missing', prs: [{ url: u(12), notes: ['not on Release Branch yet', 'reverted on UAT'] }, { url: u(999), notes: [] }] },
+   138 +|       ],
+   139 +|       other: [{ url: u(9), notes: ['target branch unknown'] }],
+   140 +|     };
+   141 +|     const html = renderToStaticMarkup(createElement(PRChainView, { chain, prBy, releaseKeys: new Set(['PM-1']), ticketKey: 'PM-1' }));
+   142 +|     for (const text of ['✅ Test', '⏳ UAT', '❌ Release Branch', 'Test — there', 'UAT — in progress (nothing merged into it yet in web — in progress)',
+   143 +|       'Release Branch — not there', '⚠ not merged yet — in progress', '⚠ not on Release Branch yet · reverted on UAT',
+   144 +|       'Other PRs (other branches, or not placed — see each PR)', '⚠ target branch unknown', '#10', '#11', '#12', '#9']) {
+   145 +|       expect(html, text).toContain(text.replace(/&/g, '&amp;'));
+   146 +|     }
+   147 +|     expect(html).toContain(u(999)); // a PR the page doesn't know: still shown (as its link), never dropped
+   148 +|     const empty = renderToStaticMarkup(createElement(PRChainView, { chain: { steps: [{ env: 'uat', state: 'unknown', prs: [] }], other: [] }, prBy, releaseKeys: new Set<string>(), ticketKey: 'PM-1' }));
+   149 +|     expect(empty).toContain("UAT — couldn&#x27;t be checked");
+   150 +|     expect(empty).toContain('No PR into UAT');
+   151 +|     expect(empty).not.toContain('Other PRs');
+   152 +|   });
+   153 +| });
+   154 +| 
+   155  | describe('QA Passed', () => {
+   156  |   it('is its own line and group, never mixed with the other not-ready statuses — still a NO-GO', () => {
+   157  |     const result = buildChecklist({
+
+### File: lib/release-readiness.ts  (status: modified; +104/-0)
+@@ -375,6 +375,9 @@ export type Presence = Record<'uat' | 'release', boolean | null> & {
+   375  |   absent?: Partial<Record<Env, string[]>>;
+   376  |   /** Per branch, the repos that have no such branch — why it couldn't be checked there. */
+   377  |   noBranch?: Partial<Record<Env, string[]>>;
+   378 +|   /** Per repo, the branches each environment is for this ticket (its own release's branch) — what
+   379 +|    *  the check used. Absent in reports made before (then the repo's branches are used). */
+   380 +|   branchesIn?: Record<string, Partial<Record<Env, string[]>>>;
+   381  |   /** Test / UAT: the ticket's work not there, but not headed for the Release Branch yet (a PR
+   382  |    *  into it not merged, a newer change from below) — still in progress, not a Test / UAT
+   383  |    *  problem. `prs`: their URLs; `repos`: repos with nothing there and nothing headed for the
+@@ -382,6 +385,25 @@ export type Presence = Record<'uat' | 'release', boolean | null> & {
+   385  |   inProgress?: Partial<Record<'test' | 'uat', { prs: string[]; repos: string[] }>>;
+   386  | };
+   387  | 
+   388 +| /** One environment of a ticket's PR chain. `state`: 'ok' — its code is there; 'missing' — not
+   389 +|  *  there (a problem); 'in-progress' — not there, but not headed for the Release Branch yet;
+   390 +|  *  'unknown' — couldn't be checked. `prs`: the ticket's PRs into that environment, each with what
+   391 +|  *  the promotion check says about it ("not merged yet", "not on UAT yet", "reverted on UAT"…). */
+   392 +| export interface PRChainStep {
+   393 +|   env: Env;
+   394 +|   state: 'ok' | 'missing' | 'in-progress' | 'unknown';
+   395 +|   /** Nothing of the ticket was merged into it: "nothing merged into it" (every repo) or "…in web" (some). */
+   396 +|   absent?: string;
+   397 +|   /** More about the step, e.g. on a Release Branch that has the ticket's earlier work but not its newer work. */
+   398 +|   note?: string;
+   399 +|   prs: { url: string; notes: string[] }[];
+   400 +| }
+   401 +| export interface PRChain {
+   402 +|   steps: PRChainStep[];
+   403 +|   /** PRs into other branches (feature branches, Pre-Prod…), with notes when the check names them. */
+   404 +|   other: { url: string; notes: string[] }[];
+   405 +| }
+   406 +| 
+   407  | export interface TicketMention {
+   408  |   key: string;
+   409  |   /** False when Jira has no such ticket. */
+@@ -539,6 +561,9 @@ export interface ReadinessReport {
+   561  |   outsideTicket?: OutsideTicketPR[];
+   562  |   /** PRs not checked for it: no AI review yet, a review from before the check, or it couldn't run. */
+   563  |   outsideTicketNotChecked?: string[];
+   564 +|   /** Per ticket (with GitHub PRs that were checked): its PRs as one change moving Test → UAT →
+   565 +|    *  Release Branch. Built from the promotion check — display only. Absent in reports made before. */
+   566 +|   chains?: Record<string, PRChain>;
+   567  |   database: {
+   568  |     status: 'none' | 'pending' | 'verified'; changes: DbChange[]; verifiedBy?: string; verifiedAt?: string;
+   569  |     /** PRs whose files couldn't be read on GitHub — they may hold database changes. */
+@@ -565,6 +590,81 @@ function noPRText(t: ChecklistTicket): string {
+   590  |   return `No PR — Jira shows ${branches}, but no PR has been opened from it on GitHub.`;
+   591  | }
+   592  | 
+   593 +| /** Which environment a PR goes into, by its repo's branches: Test, UAT, the Release Branch (or,
+   594 +|  *  in a repo without release branches, what it ships from) — null for any other branch. */
+   595 +| export function envOfPR(pr: Pick<ReleasePR, 'repo' | 'base'>, branches: RepoBranches[], branchesIn?: Presence['branchesIn']): Env | null {
+   596 +|   if (!pr.base) return null;
+   597 +|   // The branches the check used for this ticket, when known.
+   598 +|   const mine = branchesIn?.[pr.repo];
+   599 +|   if (mine) return ENVS.find(e => mine[e]?.includes(pr.base)) ?? null;
+   600 +|   const b = branches.find(x => x.repo === pr.repo);
+   601 +|   if (!b) return null;
+   602 +|   if (b.test && pr.base === b.test) return 'test';
+   603 +|   if (uatNames(b).includes(pr.base)) return 'uat';
+   604 +|   if ([b.release, ...(b.releaseAlso ?? []), ...(b.shipsFrom ?? [])].includes(pr.base)) return 'release';
+   605 +|   return null;
+   606 +| }
+   607 +| 
+   608 +| /** A ticket's PRs as one change moving through the environments, from the promotion check's
+   609 +|  *  answer (`p`) — nothing is checked again, so it never disagrees with the action lines. */
+   610 +| export function prChain(prs: ReleasePR[], branches: RepoBranches[], p: Presence, testChecked: boolean): PRChain {
+   611 +|   const envs: Env[] = ENVS.filter(e => e !== 'test' || (testChecked && p.test !== undefined));
+   612 +|   // A PR into an environment the chain doesn't show (Test, where it isn't checked) is "other": every
+   613 +|   // PR lands in one place, never dropped.
+   614 +|   const envOf = (pr: ReleasePR) => {
+   615 +|     const e = envOfPR(pr, branches, p.branchesIn);
+   616 +|     return e && envs.includes(e) ? e : null;
+   617 +|   };
+   618 +|   // Were this repo's environment branches found? (Not: GitHub couldn't open it, or none of its PRs was read.)
+   619 +|   const repoKnown = (repo: string) => {
+   620 +|     const mine = p.branchesIn?.[repo];
+   621 +|     if (mine) return ENVS.some(e => (mine[e]?.length ?? 0) > 0);
+   622 +|     const b = branches.find(x => x.repo === repo);
+   623 +|     return !!b && !!(b.test || b.uat || b.release || b.shipsFrom?.length);
+   624 +|   };
+   625 +|   const manyRepos = new Set(prs.map(x => x.repo)).size > 1;
+   626 +|   const notesOf = (pr: ReleasePR): string[] => {
+   627 +|     const notes: string[] = [];
+   628 +|     // Never checked on any branch: said, so it isn't read as part of a checked step.
+   629 +|     if (couldntOpen(pr)) notes.push("not checked — GitHub couldn't open it");
+   630 +|     else if (pr.verified !== true) notes.push('not checked on GitHub');
+   631 +|     if (!pr.base) notes.push('target branch unknown');
+   632 +|     else if (!repoKnown(pr.repo)) notes.push("its repo's branches weren't checked");
+   633 +|     const at = envOf(pr);
+   634 +|     for (const e of envs) {
+   635 +|       const label = ENV_LABEL[e];
+   636 +|       const into = pr.state !== 'merged' && at === e;
+   637 +|       if (p.missing?.[e]?.includes(pr.url)) notes.push(into ? 'not merged yet' : `not on ${label} yet`);
+   638 +|       if (p.reverted?.[e]?.includes(pr.url)) notes.push(`reverted on ${label}`);
+   639 +|       if (e !== 'release' && p.inProgress?.[e]?.prs.includes(pr.url)) {
+   640 +|         notes.push(`${into ? 'not merged yet' : `not on ${label} yet`} — in progress`);
+   641 +|       }
+   642 +|     }
+   643 +|     return [...new Set(notes)];
+   644 +|   };
+   645 +|   const steps: PRChainStep[] = envs.map(env => {
+   646 +|     const v = p[env];
+   647 +|     const ip = env !== 'release' ? p.inProgress?.[env] : undefined;
+   648 +|     const problem = !!(p.missing?.[env]?.length || p.absent?.[env]?.length || p.reverted?.[env]?.length);
+   649 +|     const state: PRChainStep['state'] = v === true ? 'ok' : v === false ? (ip && !problem ? 'in-progress' : 'missing') : 'unknown';
+   650 +|     const short = (repos: string[]) => (manyRepos ? ` in ${repos.map(x => x.split('/').pop()).join(', ')}` : '');
+   651 +|     const absentIn = p.absent?.[env] ?? [];
+   652 +|     const laterIn = ip?.repos ?? [];
+   653 +|     const absent = [
+   654 +|       ...(absentIn.length ? [`nothing merged into it${short(absentIn)}`] : []),
+   655 +|       ...(laterIn.length ? [`nothing merged into it yet${short(laterIn)} — in progress`] : []),
+   656 +|     ].join('; ') || undefined;
+   657 +|     // The ticket's earlier work is here, its newer work still in progress below: said on the step too
+   658 +|     // (the action line says "not merged into the Release Branch yet — newer work…").
+   659 +|     const newerBelow = env === 'release' && state === 'ok' && (['test', 'uat'] as const).some(e => envs.includes(e) && p.inProgress?.[e]);
+   660 +|     return {
+   661 +|       env, state, ...(absent ? { absent } : {}), ...(newerBelow ? { note: 'its newer work is still in progress, not in it yet' } : {}),
+   662 +|       prs: prs.filter(pr => envOf(pr) === env).map(pr => ({ url: pr.url, notes: notesOf(pr) })),
+   663 +|     };
+   664 +|   });
+   665 +|   return { steps, other: prs.filter(pr => envOf(pr) === null).map(pr => ({ url: pr.url, notes: notesOf(pr) })) };
+   666 +| }
+   667 +| 
+   668  | /** Builds the report from the checklist and what GitHub / Jira / the review database said. */
+   669  | export function assembleReport(input: {
+   670  |   result: ChecklistResult;
+@@ -681,6 +781,7 @@ export function assembleReport(input: {
+   781  |   };
+   782  |   /** Per repo without a branch: the tickets that couldn't be checked there. */
+   783  |   const uncheckedIn = new Map<string, Set<string>>();
+   784 +|   const chains: Record<string, PRChain> = {};
+   785  |   /** The current ticket's in-progress work (Test / UAT) already named in one of its lines. */
+   786  |   const inProgressNamed = new Set<'test' | 'uat'>();
+   787  |   for (const t of r.tickets) {
+@@ -697,6 +798,8 @@ export function assembleReport(input: {
+   798  |     const p: Presence = unopened.length
+   799  |       ? { ...seen, ...(seen.test !== undefined ? { test: unsure(seen.test) } : {}), uat: unsure(seen.uat)!, release: unsure(seen.release)! }
+   800  |       : seen;
+   801 +|     // Shown for tickets with several PRs (one change through the environments).
+   802 +|     if (t.prs.length > 1) chains[t.key] = prChain(prsOf(t), input.branches, p, testChecked);
+   803  |     for (const e of ENVS) {
+   804  |       const count = promotion[e];
+   805  |       if (!count || p[e] == null) continue;
+@@ -877,6 +980,7 @@ export function assembleReport(input: {
+   980  |       ...(dbNotChecked.length ? { notChecked: dbNotChecked } : {}),
+   981  |     },
+   982  |     actions,
+   983 +|     ...(Object.keys(chains).length ? { chains } : {}),
+   984  |     // Every mandatory check must pass — and be verifiable — for a GO.
+   985  |     recommendation: actions.length === 0 && r.tickets.length > 0 ? 'GO' : 'NO-GO',
+   986  |     notes: input.notes ?? [],
+
+</untrusted-data boundary="6db731b0815b83b2">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

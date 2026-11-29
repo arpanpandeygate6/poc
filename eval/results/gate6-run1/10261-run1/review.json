@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0",
+  "run_id": "15479de327c041c9b3d3c943690bcd8d",
+  "started_at": "2026-11-24T13:48:25+00:00",
+  "finished_at": "2026-11-24T13:48:34+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "ed19422328f798f7785be05a3ff1de5d80ed47b4",
+    "head_sha": "fec3a9528fc6e5f36f2a18f19e7e9930cb86df89",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 8509,
+    "cost_usd": 0.029004,
+    "tokens": {
+      "input": 4,
+      "output": 906,
+      "cache_read": 13201,
+      "cache_creation": 4654,
+      "estimated_prompt": 3411
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "UI changes pass recreateInvoice and existingInvoiceId to /create_one_job_invoice and handle INVOICE_ALREADY_EXIST by refreshing the job. The logic is mostly sound. One problem sits next to the changed code: the technician route's error callback references an undefined variable.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "correctness",
+      "kind": "suggestion",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3280,
+      "line_end": 3283,
+      "title": "Error callback references undefined `response`; INVOICE_ALREADY_EXIST also not handled as error path",
+      "rationale": "The rejection handler uses `response.data.message`, but only `error` is in scope. A failed request throws a ReferenceError and no toast is shown. The PR extends this function, so it is worth fixing. Also, the INVOICE_ALREADY_EXIST check runs only in the success callback. If the API signals it with a non-2xx status, the refresh never happens.",
+      "recommendation": "Use `error.data && error.data.message` in the error handler. Apply the INVOICE_ALREADY_EXIST refresh there too if the backend can return it as an HTTP error.",
+      "confidence": "medium",
+      "evidence": "$scope.toastMessage('routeError', response.data.message);",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 4
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "low": 1
+    },
+    "actionable": 0,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

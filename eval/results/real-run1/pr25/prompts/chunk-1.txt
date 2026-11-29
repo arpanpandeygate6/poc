@@ -1,0 +1,1918 @@
+Review chunk 1 of 2 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - components/ReadinessReport.tsx
+  - components/ReleaseChecklist.tsx
+  - lib/release-checklist.test.ts
+  - lib/release-checklist.ts
+  - lib/release-data.ts
+  - lib/release-readiness-data.test.ts
+  - lib/release-readiness-data.ts
+  - lib/release-readiness.test.ts
+  - lib/release-readiness.ts
+  - lib/release-summary.test.ts
+
+Other files changed in this PR (reviewed in other chunks, context only): 1
+  - lib/release-summary.ts
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="4029a4273b5345b1">
+Title: Release Checklist: check every PR on UAT, cherry-picks and reverts; h…
+
+(no description)
+</untrusted-data boundary="4029a4273b5345b1">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="4029a4273b5345b1">
+### File: components/ReadinessReport.tsx  (status: modified; +192/-49)
+@@ -2,7 +2,7 @@
+     2  | 
+     3  | import { useState, type CSSProperties, type ReactNode } from 'react';
+     4  | import {
+       -|   databaseLine, dateLabel, dbChangeId, ENV_LABEL, ENVS, promotionLine, reportRows, RECOMMENDATION_TEXT, withDbVerification,
+     5 +|   ACTION_GROUPS, actionGroup, databaseLine, releaseBranchChecked, dateLabel, dbChangeId, ENV_LABEL, ENVS, promotionLine, reportRows, RECOMMENDATION_TEXT, withDbVerification,
+     6  |   type Env, type ReadinessReport, type UntrackedPR,
+     7  | } from '../lib/release-readiness';
+     8  | 
+@@ -48,62 +48,190 @@ function DbVerifyToggle({ report, onChange }: { report: ReadinessReport; onChang
+    48  |   );
+    49  | }
+    50  | 
+    51 +| export type Tone = 'ok' | 'warn' | 'bad';
+    52 +| const TONE_ICON: Record<Tone, { icon: string; cls: string; label: string }> = {
+    53 +|   ok: { icon: '✓', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', label: 'OK' },
+    54 +|   warn: { icon: '!', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', label: 'Needs a look' },
+    55 +|   bad: { icon: '✕', cls: 'bg-red-500/15 text-red-300 border-red-500/30', label: 'Problem' },
+    56 +| };
+    57 +| const allDone = (x: { done: number; total: number }) => x.total > 0 && x.done === x.total;
+    58 +| 
+    59 +| /** How a Readiness Summary row reads at a glance: fine, needs a look (unchecked), or a problem. */
+    60 +| export function rowTone(r: ReadinessReport, label: string): Tone {
+    61 +|   if (label === 'Release tickets') return r.tickets.total > 0 && r.tickets.ready === r.tickets.total ? 'ok' : 'bad';
+    62 +|   if (label === 'AI Code Review Summary') return allDone(r.aiReview) ? 'ok' : 'warn';
+    63 +|   if (label.startsWith('PRs merged into Release Branch')) return !releaseBranchChecked(r) ? 'warn' : allDone(r.merged) ? 'ok' : 'bad';
+    64 +|   if (label === 'Promotion path') {
+    65 +|     if (!r.branches.length || ENVS.some(e => r.promotion[e].total === 0)) return 'warn';
+    66 +|     return ENVS.every(e => allDone(r.promotion[e])) && !r.prsNotOpened ? 'ok' : 'bad';
+    67 +|   }
+    68 +|   if (label === 'Branches checked') return r.branches.every(b => b.uat && b.release) ? 'ok' : 'warn';
+    69 +|   if (label === 'Untracked PRs') return r.untracked.length ? 'bad' : r.untrackedNotChecked?.length ? 'warn' : 'ok';
+    70 +|   if (label === 'Database readiness') return r.database.notChecked?.length || r.database.status === 'pending' ? 'warn' : 'ok';
+    71 +|   return 'ok';
+    72 +| }
+    73 +| 
+    74 +| function ToneMark({ tone }: { tone: Tone }) {
+    75 +|   const t = TONE_ICON[tone];
+    76 +|   return (
+    77 +|     <span title={t.label} aria-label={t.label} className={`inline-flex items-center justify-center w-4 h-4 mt-px rounded-full border text-[10px] font-bold leading-none ${t.cls}`}>
+    78 +|       {t.icon}
+    79 +|     </span>
+    80 +|   );
+    81 +| }
+    82 +| 
+    83 +| /** A thin bar for "done of total". */
+    84 +| function Bar({ done, total, tone }: { done: number; total: number; tone: Tone }) {
+    85 +|   if (!total) return null;
+    86 +|   const color = tone === 'ok' ? 'bg-emerald-400/70' : tone === 'bad' ? 'bg-red-400/70' : 'bg-amber-400/70';
+    87 +|   return (
+    88 +|     <span className="block h-1 w-full max-w-[12rem] rounded-full bg-white/10 overflow-hidden mt-1">
+    89 +|       <span className={`block h-full ${color}`} style={{ width: `${Math.round((done / total) * 100)}%` }} />
+    90 +|     </span>
+    91 +|   );
+    92 +| }
+    93 +| 
+    94 +| /** Repo → UAT branch → Release branch, a missing one in amber. */
+    95 +| function BranchTable({ report }: { report: ReadinessReport }) {
+    96 +|   const cell = (name: string | null) => (name
+    97 +|     ? <span className="font-mono text-slate-200">{name}</span>
+    98 +|     : <span className="text-amber-300">not found</span>);
+    99 +|   return (
+   100 +|     <div className="overflow-x-auto">
+   101 +|       <table className="w-full text-[11px]">
+   102 +|         <thead>
+   103 +|           <tr className="text-left text-muted">
+   104 +|             <th className="font-normal pr-3 pb-1">Repo</th>
+   105 +|             <th className="font-normal pr-3 pb-1">UAT</th>
+   106 +|             <th className="font-normal pb-1">Release Branch</th>
+   107 +|           </tr>
+   108 +|         </thead>
+   109 +|         <tbody>
+   110 +|           {report.branches.map(b => (
+   111 +|             <tr key={b.repo} className="border-t border-border/60">
+   112 +|               <td className="pr-3 py-1 text-slate-300">{b.repo.split('/').pop()}</td>
+   113 +|               <td className="pr-3 py-1">{cell(b.uat)}</td>
+   114 +|               <td className="py-1">{cell(b.release)}</td>
+   115 +|             </tr>
+   116 +|           ))}
+   117 +|         </tbody>
+   118 +|       </table>
+   119 +|     </div>
+   120 +|   );
+   121 +| }
+   122 +| 
+   123 +| /** An action's label without what its group already says: "PM-123", "PR #45", "poolbrain-api". */
+   124 +| const shortLabel = (label: string) => {
+   125 +|   const repo = label.match(/^(?:Database|Repo) [\w.-]+\/([\w.-]+)$/);
+   126 +|   return repo ? repo[1] : label.replace(/^Ticket /, '');
+   127 +| };
+   128 +| 
+   129 +| /** The action lines, grouped by kind — each group opens and closes. */
+   130 +| function ActionGroups({ report }: { report: ReadinessReport }) {
+   131 +|   const groups = ACTION_GROUPS
+   132 +|     .map(g => ({ ...g, items: report.actions.filter(a => actionGroup(a) === g.id) }))
+   133 +|     .filter(g => g.items.length);
+   134 +|   return (
+   135 +|     <div className="space-y-1.5">
+   136 +|       {groups.map(g => {
+   137 +|         const red = g.tone === 'red';
+   138 +|         return (
+   139 +|           <details key={g.id} open={g.items.length <= 6} className={`group rounded-lg border ${red ? 'border-red-500/25 bg-red-500/[0.04]' : 'border-amber-500/25 bg-amber-500/[0.04]'}`}>
+   140 +|             <summary className="flex items-center justify-between gap-2 px-3 py-2 cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden">
+   141 +|               <span className={`flex items-center gap-2 text-xs font-semibold ${red ? 'text-red-300' : 'text-amber-300'}`}>
+   142 +|                 <span aria-hidden className="inline-block transition-transform group-open:rotate-90">▸</span>
+   143 +|                 {g.title}
+   144 +|               </span>
+   145 +|               <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-semibold ${red ? 'bg-red-500/15 text-red-300' : 'bg-amber-500/15 text-amber-300'}`}>{g.items.length}</span>
+   146 +|             </summary>
+   147 +|             <ul className="max-h-60 overflow-y-auto divide-y divide-border/50 border-t border-border/50">
+   148 +|               {g.items.map((a, i) => (
+   149 +|                 <li key={`${a.label}-${i}`} className="grid grid-cols-1 sm:grid-cols-[8.5rem_1fr] gap-x-3 gap-y-0.5 px-3 py-1.5 text-xs">
+   150 +|                   {a.url
+   151 +|                     ? <a href={a.url} target="_blank" rel="noreferrer" className="font-mono font-semibold text-slate-100 hover:text-white underline decoration-white/20 underline-offset-2">{shortLabel(a.label)}</a>
+   152 +|                     : <span className="font-mono font-semibold text-slate-100 break-all">{shortLabel(a.label)}</span>}
+   153 +|                   <span className="text-slate-300 leading-relaxed">{a.text}</span>
+   154 +|                 </li>
+   155 +|               ))}
+   156 +|             </ul>
+   157 +|           </details>
+   158 +|         );
+   159 +|       })}
+   160 +|     </div>
+   161 +|   );
+   162 +| }
+   163 +| 
+   164  | export default function ReadinessCard({ report, onChange }: { report: ReadinessReport; onChange: (r: ReadinessReport) => void }) {
+   165  |   const go = report.recommendation === 'GO';
+   166  |   const rows = reportRows(report);
+   167 +|   const ratioOf = (label: string) => {
+   168 +|     if (label === 'Release tickets') return { done: report.tickets.ready, total: report.tickets.total };
+   169 +|     if (label === 'AI Code Review Summary') return report.aiReview;
+   170 +|     if (label.startsWith('PRs merged into Release Branch') && releaseBranchChecked(report)) return report.merged;
+   171 +|     return null;
+   172 +|   };
+   173  |   return (
+   174  |     <section className={`rounded-xl border overflow-hidden ${go ? 'border-emerald-500/40' : 'border-red-500/40'}`}>
+       -|       <header className={`flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b ${go ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-red-500/30 bg-red-500/10'}`}>
+       -|         <h3 className="text-sm font-semibold text-white">Release Checklist Summary</h3>
+       -|         <span className={`px-2.5 py-1 rounded-md text-xs font-bold tracking-wide ${go ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+       -|           {report.recommendation}
+       -|         </span>
+   175 +|       <header className={`flex flex-wrap items-start justify-between gap-3 px-4 py-3 border-b ${go ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-red-500/30 bg-red-500/10'}`}>
+   176 +|         <div className="min-w-0">
+   177 +|           <h3 className="text-sm font-semibold text-white">Release Checklist Summary</h3>
+   178 +|           <p className="text-xs text-slate-200 mt-0.5">
+   179 +|             {report.releases.map(v => v.name).join(', ')} <span className="text-muted">({report.project})</span>
+   180 +|           </p>
+   181 +|           <p className="text-[11px] text-slate-300 mt-0.5 flex flex-wrap gap-x-3">
+   182 +|             <span><span className="text-muted">Scheduled deployment</span> {[...new Set(report.releases.map(v => dateLabel(v.date)))].join(', ')}</span>
+   183 +|             <span>
+   184 +|               <span className="text-muted">Jira Release Tracker</span>{' '}
+   185 +|               {report.releases.map((v, i) => (
+   186 +|                 <span key={v.id}>{i > 0 && ', '}<a href={v.url} target="_blank" rel="noreferrer" className="text-indigo-300 hover:text-indigo-200 underline underline-offset-2">{v.name}</a></span>
+   187 +|               ))}
+   188 +|             </span>
+   189 +|           </p>
+   190 +|         </div>
+   191 +|         <div className="text-right">
+   192 +|           <span className={`inline-block px-2.5 py-1 rounded-md text-xs font-bold tracking-wide ${go ? 'bg-emerald-500/20 text-emerald-300' : 'bg-red-500/20 text-red-300'}`}>
+   193 +|             {report.recommendation}
+   194 +|           </span>
+   195 +|           {!go && <p className="text-[11px] text-red-300/80 mt-1">{report.actions.length} thing{report.actions.length === 1 ? '' : 's'} to fix</p>}
+   196 +|         </div>
+   197  |       </header>
+   198  | 
+       -|       <div className="px-4 py-3 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr] text-xs">
+       -|         <span className="text-muted">Release</span>
+       -|         <span className="text-slate-200">{report.releases.map(v => v.name).join(', ')} <span className="text-muted">({report.project})</span></span>
+       -|         <span className="text-muted">Scheduled deployment</span>
+       -|         <span className="text-slate-200">{[...new Set(report.releases.map(v => dateLabel(v.date)))].join(', ')}</span>
+       -|         <span className="text-muted">Jira Release Tracker</span>
+       -|         <span>{report.releases.map((v, i) => (
+       -|           <span key={v.id}>{i > 0 && ', '}<a href={v.url} target="_blank" rel="noreferrer" className="text-indigo-300 hover:text-indigo-200 underline">{v.name}</a></span>
+       -|         ))}</span>
+       -|       </div>
+       -| 
+       -|       <div className="px-4 pb-3">
+   199 +|       <div className="px-4 py-3">
+   200  |         <p className="text-[11px] uppercase tracking-wide text-muted mb-1.5">Readiness Summary</p>
+   201  |         <div className="rounded-lg border border-border divide-y divide-border">
+       -|           {rows.map(row => (
+       -|             <div key={row.label} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs">
+       -|               <span className="text-slate-400">{row.label}</span>
+       -|               <span className="flex items-center gap-3 text-slate-100 font-medium">
+       -|                 {row.value}
+       -|                 {row.label === 'Database readiness' && report.database.status !== 'none' && <DbVerifyToggle report={report} onChange={onChange} />}
+       -|               </span>
+       -|             </div>
+       -|           ))}
+   202 +|           {rows.map(row => {
+   203 +|             const tone = rowTone(report, row.label);
+   204 +|             const ratio = ratioOf(row.label);
+   205 +|             return (
+   206 +|               <div key={row.label} className="grid grid-cols-[1rem_1fr] sm:grid-cols-[1rem_13rem_1fr] gap-x-3 gap-y-1 px-3 py-2 text-xs items-start">
+   207 +|                 <ToneMark tone={tone} />
+   208 +|                 <span className="text-slate-400">{row.label}</span>
+   209 +|                 <div className="col-start-2 sm:col-start-3 min-w-0">
+   210 +|                   {row.label === 'Branches checked' && report.branches.length
+   211 +|                     ? <BranchTable report={report} />
+   212 +|                     : (
+   213 +|                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+   214 +|                         <span className="text-slate-100 font-medium break-words">{row.value}</span>
+   215 +|                         {row.label === 'Database readiness' && report.database.status !== 'none' && <DbVerifyToggle report={report} onChange={onChange} />}
+   216 +|                       </div>
+   217 +|                     )}
+   218 +|                   {ratio && <Bar done={ratio.done} total={ratio.total} tone={tone} />}
+   219 +|                   {row.label === 'Database readiness' && report.database.changes.length > 0 && (
+   220 +|                     <p className="text-[11px] text-muted mt-1">
+   221 +|                       In: {report.database.changes.map(c => `${c.repo.split('/').pop()} PR #${c.number} (${c.files.slice(0, 2).join(', ')}${c.files.length > 2 ? '…' : ''})`).join('; ')}
+   222 +|                     </p>
+   223 +|                   )}
+   224 +|                 </div>
+   225 +|               </div>
+   226 +|             );
+   227 +|           })}
+   228  |         </div>
+       -|         {report.database.changes.length > 0 && (
+       -|           <p className="text-[11px] text-muted mt-1.5">
+       -|             Database changes in: {report.database.changes.map(c => `${c.repo} PR #${c.number} (${c.files.slice(0, 2).join(', ')}${c.files.length > 2 ? '…' : ''})`).join('; ')}
+       -|           </p>
+       -|         )}
+   229  |       </div>
+   230  | 
+   231  |       {report.actions.length > 0 && (
+   232  |         <div className="px-4 pb-3">
+   233  |           <p className="text-[11px] uppercase tracking-wide text-red-300/90 mb-1.5">Action required ({report.actions.length})</p>
+       -|           <ul className="max-h-72 overflow-y-auto space-y-1 text-xs">
+       -|             {report.actions.map((a, i) => (
+       -|               <li key={`${a.label}-${i}`} className="text-slate-300">
+       -|                 {a.url
+       -|                   ? <a href={a.url} target="_blank" rel="noreferrer" className="font-semibold text-red-300 hover:text-red-200">{a.label}</a>
+       -|                   : <span className="font-semibold text-red-300">{a.label}</span>}
+       -|                 : {a.text}
+       -|               </li>
+       -|             ))}
+       -|           </ul>
+   234 +|           <ActionGroups report={report} />
+   235  |         </div>
+   236  |       )}
+   237  | 
+@@ -242,7 +370,8 @@ export function executiveSummary(r: ReadinessReport): string {
+   370  |   const parts = [
+   371  |     head,
+   372  |     `Of the ${plural(r.tickets.total, 'ticket')} in the Jira release tracker, ${r.tickets.ready} ${r.tickets.ready === 1 ? 'is' : 'are'} Ready to Deploy; `
+       -|       + `${r.aiReview.done}/${r.aiReview.total} have an AI Code Review Summary and ${r.merged.done}/${r.merged.total} are merged into the Release Branch.`,
+   373 +|       + `${r.aiReview.done}/${r.aiReview.total} have an AI Code Review Summary and `
+   374 +|       + (releaseBranchChecked(r) ? `${r.merged.done}/${r.merged.total} are merged into the Release Branch.` : 'the Release Branch couldn\'t be checked.'),
+   375  |   ];
+   376  |   if (r.untracked.length) parts.push(`${plural(r.untracked.length, 'PR')} ${r.untracked.length === 1 ? 'was' : 'were'} merged into the Release Branch without a ticket in the tracker.`);
+   377  |   if (r.database.status === 'pending') parts.push('Database changes are pending verification on Pre-Prod.');
+@@ -258,12 +387,22 @@ export function nextSteps(r: ReadinessReport): string[] {
+   387  |   const steps: string[] = [];
+   388  |   const notReady = r.tickets.total - r.tickets.ready;
+   389  |   if (notReady) steps.push(`Move ${plural(notReady, 'ticket')} to Ready to Deploy — ticket owners — ${due}`);
+   390 +|   const inGroup = (...ids: string[]) => new Set(ticketActions.filter(a => ids.includes(actionGroup(a))).map(a => a.label)).size;
+   391  |   const noPR = count(/^No PR/);
+   392  |   if (noPR) steps.push(`Open the PR and link it in Jira for ${plural(noPR, 'ticket')} — developers — ${due}`);
+   393 +|   const unlisted = count(/^Jira counts \d+ PR|^PRs couldn't be checked in Jira|^Jira couldn't be fully read/);
+   394 +|   if (unlisted) steps.push(`Fetch the Release Checklist again — Jira didn't return the PRs of ${plural(unlisted, 'ticket')} — release manager — ${due}`);
+   395  |   const unreviewed = r.actions.filter(a => a.label.startsWith('PR ') && a.text.startsWith('AI Code Review Summary missing')).length;
+   396  |   if (unreviewed) steps.push(`Run the AI Code Review on ${plural(unreviewed, 'PR')} — developers — ${due}`);
+       -|   const promotion = count(/UAT|Release Branch|branch is missing/);
+       -|   if (promotion) steps.push(`Promote ${plural(promotion, 'ticket')} through UAT → Release Branch — developers / release manager — ${due}`);
+   397 +|   // Reverted work isn't promoted again blindly: someone decides whether it should ship.
+   398 +|   const reverted = count(/^Reverted on |reverted on UAT \(|^On UAT, but reverted on the Release Branch/);
+   399 +|   const promotion = inGroup('uat', 'release') - reverted;
+   400 +|   if (promotion > 0) steps.push(`Promote ${plural(promotion, 'ticket')} through UAT → Release Branch — developers / release manager — ${due}`);
+   401 +|   if (reverted) steps.push(`Decide whether ${plural(reverted, 'reverted ticket')} should still ship, and fix the branches — developers / release manager — ${due}`);
+   402 +|   const unopened = count(/^Code not checked on/);
+   403 +|   if (unopened) steps.push(`Fix the PR links GitHub couldn't open (or its access), then run the check again, for ${plural(unopened, 'ticket')} — developers — ${due}`);
+   404 +|   const unlistedCommits = count(/^Code not fully checked on/);
+   405 +|   if (unlistedCommits) steps.push(`Run the Release Checklist again — GitHub couldn't list the branches' commits for ${plural(unlistedCommits, 'ticket')} — release manager — ${due}`);
+   406  |   if (r.untracked.length) steps.push(`Add ${plural(r.untracked.length, 'untracked PR')} to the Jira release tracker, or take ${r.untracked.length === 1 ? 'it' : 'them'} out of the Release Branch — release manager — ${due}`);
+   407  |   if (r.database.status === 'pending') steps.push(`Verify the database changes on Pre-Prod and tick "Verified on Pre-Prod" — QA — ${due}`);
+   408  |   const repos = r.actions.filter(a => a.label.startsWith('Repo ')).length;
+@@ -285,7 +424,9 @@ export function ReadinessReportPrint({ report, id }: { report: ReadinessReport;
+   424  |   };
+   425  |   const promotionCards = r.branches.length
+   426  |     ? ENVS.map(e => ({ title: `${ENV_LABEL[e]} · ${r.promotion[e].done}/${r.promotion[e].total} tickets`, text: stage[e] }))
+       -|     : [{ title: 'Not checked', text: 'No GitHub PR is linked to the release, so there is no branch to check.' }];
+   427 +|     : [{ title: 'Not checked', text: r.prsNotOpened
+   428 +|       ? 'GitHub couldn\'t open the release\'s PRs, so their branches couldn\'t be checked.'
+   429 +|       : 'No GitHub PR is linked to the release, so there is no branch to check.' }];
+   430  |   const bullet = (x: string) => <div key={x} style={{ margin: '3px 0 3px 10px' }}>• {x}</div>;
+   431  | 
+   432  |   return (
+@@ -296,8 +437,8 @@ export function ReadinessReportPrint({ report, id }: { report: ReadinessReport;
+   437  |         {[
+   438  |           { value: `${r.tickets.ready}/${r.tickets.total}`, label: 'Tickets Ready to Deploy' },
+   439  |           { value: `${r.aiReview.done}/${r.aiReview.total}`, label: 'AI Code Review Summaries' },
+       -|           { value: `${r.merged.done}/${r.merged.total}`, label: 'Merged into Release Branch' },
+       -|           { value: String(r.untracked.length), label: 'Untracked PRs' },
+   440 +|           { value: releaseBranchChecked(r) ? `${r.merged.done}/${r.merged.total}` : '—', label: releaseBranchChecked(r) ? 'Merged into Release Branch' : 'Release Branch not checked' },
+   441 +|           { value: String(r.untracked.length), label: r.untrackedNotChecked?.length ? `Untracked PRs (${r.untrackedNotChecked.length} repos not checked)` : 'Untracked PRs' },
+   442  |         ].map(m => (
+   443  |           <div key={m.label} style={s.metric}>
+   444  |             <div style={s.metricValue}>{m.value}</div>
+@@ -378,7 +519,9 @@ export function ReadinessReportPrint({ report, id }: { report: ReadinessReport;
+   519  |           />
+   520  |         : <div style={s.keep}>
+   521  |             <h2 style={s.h2}>Untracked PRs</h2>
+       -|             <p style={s.p}>None — every PR merged into the Release Branch belongs to a ticket in the release tracker.</p>
+   522 +|             <p style={s.p}>{r.untrackedNotChecked?.length
+   523 +|               ? `None found — but ${r.untrackedNotChecked.join(', ')} couldn't be searched (no release branch found there, or GitHub couldn't list its PRs).`
+   524 +|               : 'None — every PR merged into the Release Branch belongs to a ticket in the release tracker.'}</p>
+   525  |           </div>}
+   526  | 
+   527  |       {(() => {
+
+### File: components/ReleaseChecklist.tsx  (status: modified; +17/-8)
+@@ -380,8 +380,8 @@ export default function ReleaseChecklist() {
+   380  |       {!result && !busy && !error && (
+   381  |         <p className="text-xs text-muted">
+   382  |           Checks a Jira release — Jira is the source of truth: every ticket should have a PR linked in Jira (its Development panel, a web link, or a PR link in its description or comments)
+       -|           and be <strong className="text-slate-300">ready</strong> (QA Passed or later) or still <strong className="text-slate-300">in development</strong>;
+       -|           tickets still in testing are flagged amber.
+   383 +|           and be <strong className="text-slate-300">ready</strong> (Ready to Deploy, or Done once released) or still <strong className="text-slate-300">in development</strong>;
+   384 +|           tickets still in testing (including Pre-Prod Testing) are flagged amber.
+   385  |         </p>
+   386  |       )}
+   387  |     </div>
+@@ -455,7 +455,7 @@ const STATUS_STYLE: Record<StatusGroup, string> = {
+   455  |   other: 'bg-red-500/15 text-red-400 border-red-500/40',
+   456  | };
+   457  | 
+       -| /** "QA Passed, Pre-Prod Testing, …" — shown when hovering a count, so the grouping is visible. */
+   458 +| /** "Ready to Deploy, Done, …" — shown when hovering a count, so the grouping is visible. */
+   459  | const statusesOf = (group: Exclude<StatusGroup, 'other'>) => STATUS_NAMES[group].join(', ');
+   460  | 
+   461  | const PR_STATE_STYLE: Record<PRState, string> = {
+@@ -523,6 +523,11 @@ function NoPREvidence({ ticket, prBy }: { ticket: ChecklistTicket; prBy: Map<str
+   523  |   return (
+   524  |     <div className="mt-1 space-y-0.5 text-[11px]">
+   525  |       <p className="text-muted">No PR linked in Jira — checked its Development panel, web links, description and comments.</p>
+   526 +|       {dev?.prsUnlisted ? (
+   527 +|         <p className="text-amber-300/90">
+   528 +|           Jira counts {dev.prsUnlisted} PR{dev.prsUnlisted === 1 ? '' : 's'} for it but didn&apos;t list {dev.prsUnlisted === 1 ? 'it' : 'them'} (asked twice) — fetch again.
+   529 +|         </p>
+   530 +|       ) : null}
+   531  |       {dev && dev.branchCount > 0 && (
+   532  |         <p className="text-red-300/90">
+   533  |           Jira shows {dev.branches.length ? <>branch{dev.branches.length === 1 ? '' : 'es'} {dev.branches.map((b, i) => <span key={b}>{i > 0 && ', '}<span className="font-mono">{b}</span></span>)}</> : `${dev.branchCount} branch${dev.branchCount === 1 ? '' : 'es'}`}
+@@ -795,15 +800,19 @@ export function ChecklistView({ result }: { result: ChecklistResult }) {
+   800  |               {/* Information only: the PR's own text names other tickets — not judged by Jira. */}
+   801  |               {result.outsidePRs.length > 0 && (
+   802  |                 <Dropdown
+       -|                   title="PRs that also mention tickets outside this release" count={result.outsidePRs.length} tone="info"
+       -|                   note="For information: these PRs' title, branch or description also name tickets that aren't in this release. Check whether that work is meant to ship now."
+   803 +|                   title="Release PRs that also name other tickets" count={result.outsidePRs.length} tone="info"
+   804 +|                   note="For information: these PRs belong to this release's tickets, but their title, branch or description also names tickets that aren't in this release. Check whether that work is meant to ship now. (PRs merged into the Release Branch without a ticket in the tracker are under Untracked PRs in the Release Checklist Summary.)"
+   805  |                 >
+   806  |                   {result.outsidePRs.map(o => {
+   807  |                     const pr = prBy.get(o.pr);
+   808  |                     return pr ? (
+       -|                       <div key={o.pr} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 py-2.5">
+       -|                         <PRLink pr={pr} />
+       -|                         <div className="flex flex-wrap gap-1 sm:justify-end shrink-0">
+   809 +|                       <div key={o.pr} className="flex flex-col sm:flex-row sm:items-start justify-between gap-x-4 gap-y-2 px-4 py-2.5">
+   810 +|                         {/* The PR keeps at least half the row; a long list of tickets wraps
+   811 +|                             onto more lines instead of squeezing it. */}
+   812 +|                         <div className="min-w-0 flex-1">
+   813 +|                           <PRLink pr={pr} />
+   814 +|                         </div>
+   815 +|                         <div className="flex flex-wrap gap-1 sm:justify-end sm:max-w-[50%]">
+   816  |                           {o.outsideKeys.map(k => (
+   817  |                             <span key={k} className="px-2 py-0.5 rounded-full border border-sky-500/30 bg-sky-500/10 text-[11px] font-mono text-sky-300">{k}</span>
+   818  |                           ))}
+
+### File: lib/release-checklist.test.ts  (status: modified; +54/-28)
+@@ -41,18 +41,21 @@ const R1: ReleaseVersion = { id: '100', name: 'R1', releaseDate: '2026-10-15', r
+    41  | describe('ticket statuses', () => {
+    42  |   it("groups the PM project's real statuses", () => {
+    43  |     const pm: Record<string, string> = {
+       -|       'QA Passed': 'ready', 'Pre-Prod Testing': 'ready', 'Ready to Deploy': 'ready', 'Done': 'ready',
+    44 +|       // Ready is only Ready to Deploy — and Done, once the release has gone out.
+    45 +|       'Ready to Deploy': 'ready', 'Done': 'ready',
+    46  |       'In Progress': 'in-development',
+       -|       'Ready to Test': 'testing', 'QA Testing': 'testing',
+       -|       'To Do': 'other', 'Client Waiting': 'other',
+    47 +|       'Ready to Test': 'testing', 'QA Testing': 'testing', 'Pre-Prod Testing': 'testing',
+    48 +|       // QA passed, but not moved to Ready to Deploy yet: not ready.
+    49 +|       'QA Passed': 'other', 'To Do': 'other', 'Client Waiting': 'other',
+    50  |     };
+    51  |     for (const [status, group] of Object.entries(pm)) expect(statusGroup(status), status).toBe(group);
+    52  |   });
+    53  | 
+    54  |   it('knows common names from other projects, whatever the case or punctuation', () => {
+       -|     expect(statusGroup('QA Approved')).toBe('ready');
+       -|     expect(statusGroup('QA-APPROVED')).toBe('ready');
+       -|     expect(statusGroup('pre prod  testing')).toBe('ready');
+    55 +|     expect(statusGroup('QA Approved')).toBe('other');
+    56 +|     expect(statusGroup('QA-APPROVED')).toBe('other');
+    57 +|     expect(statusGroup('pre prod  testing')).toBe('testing');
+    58 +|     expect(statusGroup('READY-TO-DEPLOY')).toBe('ready');
+    59  |     expect(statusGroup('In Development')).toBe('in-development');
+    60  |     expect(statusGroup('in  development')).toBe('in-development');
+    61  |     expect(statusGroup('Ready for QA')).toBe('testing');
+@@ -61,6 +64,8 @@ describe('ticket statuses', () => {
+    64  |   it("counts an unknown status as ready when Jira files it under Done, else as 'other'", () => {
+    65  |     expect(statusGroup('Shipped', 'done')).toBe('ready');
+    66  |     expect(statusGroup('Shipped', 'indeterminate')).toBe('other');
+    67 +|     // QA Passed is never ready, even where Jira files it under Done.
+    68 +|     expect(statusGroup('QA Passed', 'done')).toBe('other');
+    69  |     for (const s of ['QA Rejected', 'In Review', 'Blocked', '']) expect(statusGroup(s), s).toBe('other');
+    70  |   });
+    71  | });
+@@ -91,7 +96,7 @@ describe('the checklist', () => {
+    96  |     const result = buildChecklist({
+    97  |       project: 'PM',
+    98  |       versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'In Development'), ticket('PM-3', 'To Do'), ticket('PM-4', 'QA Approved')],
+    99 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'In Development'), ticket('PM-3', 'To Do'), ticket('PM-4', 'Ready to Deploy')],
+   100  |       prs: [
+   101  |         pr('gate6/api', 10, { mentions: ['PM-1'], state: 'merged', base: 'test' }),
+   102  |         pr('gate6/api', 11, { jiraLinked: ['PM-1'], base: 'uat' }), // linked by Jira only (e.g. commit message)
+@@ -121,7 +126,7 @@ describe('the checklist', () => {
+   126  |   it('checks PRs per ticket, not in total: many PRs on one ticket don\'t hide a ticket with none', () => {
+   127  |     const result = buildChecklist({
+   128  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'QA Approved')],
+   129 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+   130  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1'] }), pr('gate6/api', 2, { mentions: ['PM-1'] }), pr('gate6/api', 3, { mentions: ['PM-1'] })],
+   131  |     });
+   132  |     expect(result.counts).toMatchObject({ prs: 3, tickets: 2, withPR: 1, withoutPR: 1 });
+@@ -136,7 +141,7 @@ describe('the checklist', () => {
+   141  |   it('one PR may cover two tickets', () => {
+   142  |     const result = buildChecklist({
+   143  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'QA Approved')],
+   144 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+   145  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1', 'PM-2'] })],
+   146  |     });
+   147  |     expect(result.counts).toMatchObject({ prs: 1, withPR: 2, withoutPR: 0 });
+@@ -146,7 +151,7 @@ describe('the checklist', () => {
+   151  |   it('a ticket whose PR lookup failed is "couldn\'t check" — not a red "no PR"', () => {
+   152  |     const result = buildChecklist({
+   153  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'QA Approved'), ticket('PM-3', 'QA Approved')],
+   154 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy'), ticket('PM-3', 'Ready to Deploy')],
+   155  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1'] }), pr('gate6/api', 2, { mentions: ['PM-2'] })],
+   156  |       unchecked: ['PM-3', 'PM-1'], // PM-1's lookup failed too, but GitHub search found its PR
+   157  |     });
+@@ -166,7 +171,7 @@ describe('the checklist', () => {
+   171  |       project: 'PM', versions: [R1],
+   172  |       tickets: [
+   173  |         ticket('PM-1', 'In Progress'), ticket('PM-2', 'In Development'), // still being built: no PR expected yet
+       -|         ticket('PM-3', 'Ready to Test'), ticket('PM-4', 'QA Passed'), // past development: must have a PR
+   174 +|         ticket('PM-3', 'Ready to Test'), ticket('PM-4', 'Ready to Deploy'), // past development: must have a PR
+   175  |         ticket('PM-5', 'In Progress'), // has a PR already: just a normal ticket
+   176  |       ],
+   177  |       prs: [pr('gate6/api', 1, { mentions: ['PM-5'] })],
+@@ -190,7 +195,7 @@ describe('the checklist', () => {
+   195  |   it('a release whose only PR-less tickets are still in development has no problems', () => {
+   196  |     const result = buildChecklist({
+   197  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Passed'), ticket('PM-2', 'In Progress')],
+   198 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'In Progress')],
+   199  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1'] })],
+   200  |     });
+   201  |     expect(result.problemCount).toBe(0);
+@@ -203,7 +208,7 @@ describe('the checklist', () => {
+   208  |   it('a clean release has no problems', () => {
+   209  |     const result = buildChecklist({
+   210  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'In Development')],
+   211 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'In Development')],
+   212  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1'] }), pr('gate6/api', 2, { mentions: ['PM-2'] })],
+   213  |     });
+   214  |     expect(result.problemCount).toBe(0);
+@@ -213,7 +218,7 @@ describe('the checklist', () => {
+   218  | describe('the page', () => {
+   219  |   const result = buildChecklist({
+   220  |     project: 'PM', versions: [R1],
+       -|     tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'In Development'), ticket('PM-3', 'To Do'), ticket('PM-4', 'QA Approved'), ticket('PM-5', 'Ready to Test')],
+   221 +|     tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'In Development'), ticket('PM-3', 'To Do'), ticket('PM-4', 'Ready to Deploy'), ticket('PM-5', 'Ready to Test')],
+   222  |     prs: [
+   223  |       pr('gate6/api', 10, { mentions: ['PM-1'], title: 'PM-1 login', state: 'merged' }),
+   224  |       pr('gate6/api', 11, { mentions: ['PM-1'], title: 'PM-1 login to UAT', base: 'uat' }),
+@@ -224,7 +229,7 @@ describe('the page', () => {
+   229  |   const html = renderToStaticMarkup(createElement(ChecklistView, { result }));
+   230  | 
+   231  |   it('shows the counts, then the problems in red, then 1 PR ↔ 1 ticket before multiple PRs', () => {
+       -|     for (const text of ['Tickets in release', 'Ready', 'In development', 'In testing', 'Tickets with no PR', 'PRs that also mention tickets outside this release',
+   232 +|     for (const text of ['Tickets in release', 'Ready', 'In development', 'In testing', 'Tickets with no PR', 'Release PRs that also name other tickets',
+   233  |       'Tickets in an unexpected status', 'Still in testing', 'should pass QA before the release', 'PM-99', 'gate6/web #5', '→ <span class="font-mono">main</span>']) {
+   234  |       expect(html, text).toContain(text);
+   235  |     }
+@@ -236,9 +241,10 @@ describe('the page', () => {
+   241  | 
+   242  |   it('PRs naming tickets outside the release are information (blue), not a red problem', () => {
+   243  |     expect(html).toContain('3 problems to fix before the release'); // 2 without a PR + 1 status; not PR #7
+       -|     const info = html.slice(html.indexOf('PRs that also mention tickets outside this release') - 400);
+   244 +|     const info = html.slice(html.indexOf('Release PRs that also name other tickets') - 400);
+   245  |     expect(info).toContain('border-sky-500/30');
+       -|     expect(html).toContain('For information: these PRs&#x27; title, branch or description also name tickets');
+   246 +|     expect(html).toContain('For information: these PRs belong to this release&#x27;s tickets, but their title, branch or description also names tickets');
+   247 +|     expect(html).toContain('Untracked PRs in the Release Checklist Summary');
+   248  |   });
+   249  | 
+   250  |   it('every problem / warning / information list is a dropdown, closed until clicked, scrolling when open', () => {
+@@ -257,7 +263,7 @@ describe('the page', () => {
+   263  | 
+   264  |   it('offers "Expand all" when several tickets have several PRs', () => {
+   265  |     const two = buildChecklist({
+       -|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'QA Passed'), ticket('PM-2', 'QA Passed')],
+   266 +|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+   267  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1'] }), pr('gate6/api', 2, { mentions: ['PM-1'] }),
+   268  |         pr('gate6/api', 3, { mentions: ['PM-2'] }), pr('gate6/api', 4, { mentions: ['PM-2'] })],
+   269  |     });
+@@ -268,7 +274,7 @@ describe('the page', () => {
+   274  | 
+   275  |   it('says so when the release is clean', () => {
+   276  |     const clean = buildChecklist({
+       -|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'QA Approved')], prs: [pr('gate6/api', 1, { mentions: ['PM-1'] })],
+   277 +|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'Ready to Deploy')], prs: [pr('gate6/api', 1, { mentions: ['PM-1'] })],
+   278  |     });
+   279  |     const out = renderToStaticMarkup(createElement(ChecklistView, { result: clean }));
+   280  |     expect(out).toContain('No problems');
+@@ -403,7 +409,7 @@ describe('Jira decides which PRs belong to a ticket', () => {
+   409  |   it('a PR that names a ticket but isn\'t linked to it in Jira is a hint, not its PR', () => {
+   410  |     const result = buildChecklist({
+   411  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Approved'), ticket('PM-2', 'QA Approved')],
+   412 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+   413  |       prs: [pr('gate6/api', 1, { mentions: ['PM-1', 'PM-2'], jiraLinked: ['PM-1'] })],
+   414  |     });
+   415  |     expect(result.singlePR).toEqual(['PM-1']);
+@@ -413,7 +419,7 @@ describe('Jira decides which PRs belong to a ticket', () => {
+   419  | 
+   420  |   it('flags a hand-made link to a PR that doesn\'t name the ticket — only once GitHub was read', () => {
+   421  |     const linked = (verified: boolean | undefined) => buildChecklist({
+       -|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'QA Approved')],
+   422 +|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'Ready to Deploy')],
+   423  |       prs: [pr('gate6/api', 1, { title: 'Refactor', mentions: [], jiraLinked: ['PM-1'], links: [{ ticket: 'PM-1', via: 'comment' }], verified })],
+   424  |     });
+   425  |     expect(linked(true).suspectLinks).toEqual([{ ticket: 'PM-1', pr: 'https://github.com/gate6/api/pull/1', via: 'comment' }]);
+@@ -423,7 +429,7 @@ describe('Jira decides which PRs belong to a ticket', () => {
+   429  | 
+   430  |   it('a Development-panel link is never "suspect" (Jira linked it from the code itself)', () => {
+   431  |     const result = buildChecklist({
+       -|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'QA Approved')],
+   432 +|       project: 'PM', versions: [R1], tickets: [ticket('PM-1', 'Ready to Deploy')],
+   433  |       prs: [pr('gate6/api', 1, { mentions: [], jiraLinked: ['PM-1'], verified: true, links: [{ ticket: 'PM-1', via: 'development' }, { ticket: 'PM-1', via: 'description' }] })],
+   434  |     });
+   435  |     expect(result.suspectLinks).toEqual([]);
+@@ -434,6 +440,8 @@ describe('running the check — Jira is the only source of truth', () => {
+   440  |   const calls: { url: string; auth: string }[] = [];
+   441  |   // PRs GitHub has opened from PM-5's branch (none unless a test says so).
+   442  |   let branchPulls: unknown[] | null = [];
+   443 +|   // A ticket whose Development panel summary counts PRs but whose details come back empty.
+   444 +|   let emptyDetailFor = '';
+   445  |   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+   446  |   // A comment / description as Jira stores it (Atlassian Document Format), with a link.
+   447  |   const adf = (text: string, href?: string) => ({
+@@ -444,6 +452,7 @@ describe('running the check — Jira is the only source of truth', () => {
+   452  |   beforeEach(() => {
+   453  |     calls.length = 0;
+   454  |     branchPulls = [];
+   455 +|     emptyDetailFor = '';
+   456  |     vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
+   457  |       const url = String(input);
+   458  |       const auth = (init?.headers as Record<string, string> | undefined)?.Authorization ?? '';
+@@ -461,7 +470,7 @@ describe('running the check — Jira is the only source of truth', () => {
+   470  |           const issue = (id: string, key: string, status: string, category = 'indeterminate') =>
+   471  |             ({ id, key, fields: { summary: key, status: { name: status, statusCategory: { key: category } }, issuetype: { name: 'Story' }, fixVersions: [{ id: '100', name: 'R1' }] } });
+   472  |           if (!u.searchParams.get('nextPageToken')) {
+       -|             return json({ issues: [issue('11', 'PM-1', 'QA Approved'), issue('12', 'PM-2', 'In Development'), issue('13', 'PM-3', 'Ready for QA')], nextPageToken: 'p2', isLast: false });
+   473 +|             return json({ issues: [issue('11', 'PM-1', 'Ready to Deploy'), issue('12', 'PM-2', 'In Development'), issue('13', 'PM-3', 'Ready for QA')], nextPageToken: 'p2', isLast: false });
+   474  |           }
+   475  |           return json({ issues: [issue('14', 'PM-4', 'Shipped', 'done'), issue('15', 'PM-5', 'To Do', 'new'), issue('16', 'PM-6', 'QA Passed', 'done')], isLast: true });
+   476  |         }
+@@ -486,6 +495,7 @@ describe('running the check — Jira is the only source of truth', () => {
+   495  |               name: 'feature/PM-5-export', url: 'https://github.com/gate6/web/tree/feature/PM-5-export', repository: { url: 'https://github.com/gate6/web' },
+   496  |             }] }] });
+   497  |           }
+   498 +|           if (id === emptyDetailFor) return json({ detail: [{ pullRequests: [] }] });
+   499  |           const pulls = id === '11'
+   500  |             ? [{ url: 'https://github.com/gate6/api/pull/10', status: 'MERGED', name: 'Login', source: { branch: 'feature/PM-1' }, destination: { branch: 'test' } },
+   501  |                { url: 'https://github.com/gate6/api/pull/11', status: 'OPEN', name: 'Login to UAT', source: { branch: 'feature/PM-1' }, destination: { branch: 'uat' } }]
+@@ -565,10 +575,10 @@ describe('running the check — Jira is the only source of truth', () => {
+   575  |     expect(result.outsidePRs).toEqual([{ pr: 'https://github.com/gate6/web/pull/7', outsideKeys: ['PM-99', 'GAI-5'] }]); // not UTF-8
+   576  |     expect(result.unverifiedPRs).toEqual(['https://github.com/gate6/api/pull/11']);
+   577  |     expect(result.suspectLinks).toEqual([{ ticket: 'PM-6', pr: 'https://github.com/gate6/web/pull/9', via: 'description' }]);
+       -|     expect(result.statusProblems).toEqual(['PM-5']); // To Do
+   578 +|     expect(result.statusProblems).toEqual(['PM-5', 'PM-6']); // To Do; QA Passed isn't Ready to Deploy (even filed under Done)
+   579  |     expect(result.inTesting).toEqual(['PM-3']); // Ready for QA
+   580  |     // PM-4's "Shipped" isn't a name we know, but Jira files it under Done.
+       -|     expect(result.counts).toMatchObject({ tickets: 6, prs: 5, ready: 3, inDevelopment: 1, testing: 1, otherStatus: 1 });
+   581 +|     expect(result.counts).toMatchObject({ tickets: 6, prs: 5, ready: 2, inDevelopment: 1, testing: 1, otherStatus: 2 });
+   582  | 
+   583  |     expect(result.notes.join(' ')).toContain("Development panel couldn't be read for PM-4");
+   584  |     expect(result.notes.join(' ')).toContain('gate6/api');
+@@ -605,6 +615,22 @@ describe('running the check — Jira is the only source of truth', () => {
+   615  |     expect(result.suspectLinks).toEqual([{ ticket: 'PM-6', pr: 'https://github.com/gate6/web/pull/9', via: 'description' }]); // a Jira branch isn't a hand-made link
+   616  |   });
+   617  | 
+   618 +|   it('Jira counts PRs for a ticket but lists none: asks again, then says so — never a bare "No PR linked"', async () => {
+   619 +|     vi.useFakeTimers({ toFake: ['setTimeout'] });
+   620 +|     try {
+   621 +|       emptyDetailFor = '11'; // PM-1: the summary says 1 PR, the details are empty every time
+   622 +|       const run = runReleaseChecklist({ project: 'PM', versionIds: ['100'], now: NOW });
+   623 +|       await vi.runAllTimersAsync();
+   624 +|       const result = await run;
+   625 +|       const asked = calls.filter(c => c.url.includes('/issue/detail?issueId=11&') && c.url.includes('dataType=pullrequest'));
+   626 +|       expect(asked).toHaveLength(2); // asked twice
+   627 +|       expect(result.tickets.find(t => t.key === 'PM-1')!.devActivity?.prsUnlisted).toBe(1);
+   628 +|       expect(result.unchecked).not.toContain('PM-1'); // not stuck as "couldn't check"
+   629 +|     } finally {
+   630 +|       vi.useRealTimers();
+   631 +|     }
+   632 +|   });
+   633 +| 
+   634  |   it("says when GitHub couldn't be searched for a PR from the branch", async () => {
+   635  |     branchPulls = null;
+   636  |     const result = await runReleaseChecklist({ project: 'PM', versionIds: ['100'], now: NOW });
+@@ -689,9 +715,9 @@ describe('the page shows how Jira links each PR, and why a ticket has none', ()
+   715  |   const result = buildChecklist({
+   716  |     project: 'PM', versions: [R1],
+   717  |     tickets: [
+       -|       ticket('PM-1', 'QA Approved'),
+       -|       { ...ticket('PM-2', 'QA Approved'), devActivity: { branches: ['feature/PM-2-export'], branchCount: 1, commitCount: 3 } },
+       -|       ticket('PM-3', 'QA Approved'),
+   718 +|       ticket('PM-1', 'Ready to Deploy'),
+   719 +|       { ...ticket('PM-2', 'Ready to Deploy'), devActivity: { branches: ['feature/PM-2-export'], branchCount: 1, commitCount: 3 } },
+   720 +|       ticket('PM-3', 'Ready to Deploy'),
+   721  |     ],
+   722  |     prs: [
+   723  |       pr('gate6/api', 1, { title: 'PM-1 login', mentions: ['PM-1', 'PM-2'], jiraLinked: ['PM-1'], verified: true, links: [{ ticket: 'PM-1', via: 'development' }] }),
+
+### File: lib/release-checklist.ts  (status: modified; +14/-6)
+@@ -53,6 +53,8 @@ export interface DevActivity {
+    53  |   /** When there is no PR: GitHub was searched for one opened from those branches —
+    54  |    *  'none' = there is none, 'unreadable' = GitHub couldn't be searched. */
+    55  |   prSearch?: 'none' | 'unreadable';
+    56 +|   /** Jira's summary counts this many PRs, but its details listed none (asked twice). */
+    57 +|   prsUnlisted?: number;
+    58  | }
+    59  | 
+    60  | /** How Jira links a PR to a ticket. */
+@@ -96,8 +98,9 @@ export interface ReleasePR {
+    98  |   mergedAt?: string;
+    99  | }
+   100  | 
+       -| /** ready: QA passed or later. in-development: being built, no PR needed yet. testing: in
+       -|  *  QA, should pass before the release. other: anything else (To Do, Client Waiting…). */
+   101 +| /** ready: Ready to Deploy (or already deployed: Done). in-development: being built, no PR
+   102 +|  *  needed yet. testing: in QA or Pre-Prod testing, should pass before the release. other:
+   103 +|  *  anything else (QA Passed, To Do, Client Waiting…). */
+   104  | export type StatusGroup = 'ready' | 'in-development' | 'testing' | 'other';
+   105  | 
+   106  | export interface ChecklistTicket extends ReleaseTicket {
+@@ -183,16 +186,21 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+   186  | // Which Jira statuses belong to which group — matched in any case or punctuation
+   187  | // ("pre-prod  TESTING" = "Pre-Prod Testing"). PM's statuses first, then common names other
+   188  | // projects use. Add names here when a project uses its own.
+       -| export const STATUS_NAMES: Record<Exclude<StatusGroup, 'other'>, string[]> = {
+   189 +| // Ready is only Ready to Deploy — and Done, which a ticket becomes once its release has gone
+   190 +| // out. QA Passed isn't ready yet (it still has to be moved to Ready to Deploy): it is 'other',
+   191 +| // named here so a project filing it under Jira's "Done" category doesn't make it ready.
+   192 +| export const STATUS_NAMES: Record<StatusGroup, string[]> = {
+   193  |   ready: [
+       -|     'QA Passed', 'Pre-Prod Testing', 'Ready to Deploy', 'Done',
+       -|     'QA Approved', 'Ready for Deployment', 'Ready for Release', 'Ready for Production', 'Closed', 'Resolved', 'Released', 'Deployed',
+   194 +|     'Ready to Deploy', 'Done',
+   195 +|     'Ready for Deployment', 'Ready for Release', 'Ready for Production', 'Closed', 'Resolved', 'Released', 'Deployed',
+   196  |   ],
+   197  |   'in-development': ['In Progress', 'In Development', 'Development', 'In Dev', 'Dev In Progress'],
+   198  |   testing: [
+       -|     'Ready to Test', 'QA Testing',
+   199 +|     'Ready to Test', 'QA Testing', 'Pre-Prod Testing',
+   200  |     'Ready for Test', 'Ready for Testing', 'Ready for QA', 'In QA', 'QA', 'Testing', 'In Testing', 'QA In Progress', 'UAT', 'In UAT', 'UAT Testing',
+   201 +|     'Pre-Prod', 'Preprod Testing', 'In Pre-Prod',
+   202  |   ],
+   203 +|   other: ['QA Passed', 'QA Approved'],
+   204  | };
+   205  | 
+   206  | const GROUP_OF = new Map<string, StatusGroup>(
+
+### File: lib/release-data.ts  (status: modified; +18/-8)
+@@ -34,6 +34,8 @@ const JIRA_CONCURRENCY = 6;
+    34  | const GITHUB_CONCURRENCY = 8;
+    35  | /** Most of a ticket's branches searched on GitHub for a PR. */
+    36  | const MAX_BRANCH_SEARCHES = 5;
+    37 +| /** Wait before asking Jira again for PRs its summary counts but its details left out. */
+    38 +| const EMPTY_DETAIL_RETRY_MS = 1500;
+    39  | 
+    40  | export class JiraNotConfiguredError extends Error {
+    41  |   constructor() {
+@@ -276,17 +278,25 @@ async function fetchDevelopment(conn: JiraConn, ticket: ReleaseTicket): Promise<
+   278  |   const prs: ReleasePR[] = [];
+   279  |   const branches: BranchRef[] = [];
+   280  |   if (summary.pullrequest?.overall?.count) {
+       -|     for (const type of instanceTypes(summary.pullrequest)) {
+       -|       const detail = await jiraGet<{ detail?: { pullRequests?: RawDevPR[] }[] }>(
+       -|         conn, `/rest/dev-status/latest/issue/detail?issueId=${id}&applicationType=${encodeURIComponent(type)}&dataType=pullrequest`,
+       -|       );
+       -|       for (const d of detail.detail ?? []) {
+       -|         for (const raw of d.pullRequests ?? []) {
+       -|           const p = fromJiraPR(raw, ticket.key);
+       -|           if (p) prs.push(p);
+   281 +|     // Jira's summary counts PRs but its details now and then come back empty: ask once more.
+   282 +|     let listed = 0;
+   283 +|     for (let attempt = 1; attempt <= 2 && !listed; attempt++) {
+   284 +|       if (attempt > 1) await new Promise(res => setTimeout(res, EMPTY_DETAIL_RETRY_MS));
+   285 +|       for (const type of instanceTypes(summary.pullrequest)) {
+   286 +|         const detail = await jiraGet<{ detail?: { pullRequests?: RawDevPR[] }[] }>(
+   287 +|           conn, `/rest/dev-status/latest/issue/detail?issueId=${id}&applicationType=${encodeURIComponent(type)}&dataType=pullrequest`,
+   288 +|         );
+   289 +|         for (const d of detail.detail ?? []) {
+   290 +|           for (const raw of d.pullRequests ?? []) {
+   291 +|             listed++;
+   292 +|             const p = fromJiraPR(raw, ticket.key);
+   293 +|             if (p) prs.push(p);
+   294 +|           }
+   295  |         }
+   296  |       }
+   297  |     }
+   298 +|     // Still none: say so ("Jira counts N PRs but didn't list them") — not a bare "No PR".
+   299 +|     if (!listed) activity.prsUnlisted = summary.pullrequest.overall.count;
+   300  |   }
+   301  |   // No PR but work exists: name the branches (and their repos), so a PR opened from one can
+   302  |   // be found on GitHub, and the page can otherwise say "branch X, no PR yet".
+
+### File: lib/release-readiness-data.test.ts  (status: modified; +223/-4)
+@@ -37,6 +37,7 @@ vi.mock('./release-data', () => ({
+    37  | 
+    38  | import { buildChecklist, type ReleasePR, type ReleaseTicket } from './release-checklist';
+    39  | import { buildReadinessReport, saveBranchConfig, setDbVerification, getBranchConfigs } from './release-readiness-data';
+    40 +| import { assembleReport, reportRows } from './release-readiness';
+    41  | 
+    42  | // What the Release Checklist Summary reads beyond the checklist: whether each ticket's
+    43  | // changes are on UAT and the Release Branch (GitHub compares), the AI reviews,
+@@ -53,6 +54,12 @@ const pr = (n: number, key: string, over: Partial<ReleasePR> = {}): ReleasePR =>
+    54  | 
+    55  | // The repo's branches (a dedicated UAT branch, an old Pre-Prod branch and a release branch).
+    56  | const BRANCH_LIST: string[] = [];
+    57 +| // Per branch: file contents as GitHub blob shas (for the cherry-pick check), and commit messages
+    58 +| // (for the revert check). A PR's files, when a test sets them.
+    59 +| const BRANCH_FILES: Record<string, Record<string, string>> = {};
+    60 +| const BRANCH_COMMITS: Record<string, string[]> = {};
+    61 +| const COMMIT_SHAS: Record<string, string[]> = {}; // the shas of BRANCH_COMMITS, when a test needs them
+    62 +| const PR_FILES: Record<string, { filename: string; status: string; sha?: string }[]> = {};
+    63  | // Which commits each branch holds.
+    64  | const BRANCH_HAS: Record<string, string[]> = {
+    65  |   uat: ['m10'], // PM-2's m11 never reached UAT…
+@@ -63,6 +70,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+    70  |   const calls: string[] = [];
+    71  |   beforeEach(() => {
+    72  |     calls.length = 0;
+    73 +|     for (const o of [BRANCH_FILES, BRANCH_COMMITS, COMMIT_SHAS, PR_FILES]) for (const k of Object.keys(o)) delete o[k];
+    74  |     BRANCH_LIST.splice(0, BRANCH_LIST.length, 'main', 'develop', 'uat', 'preprod', 'release', 'feature/PM-1');
+    75  |     db.settings.clear();
+    76  |     db.reviews.length = 0;
+@@ -71,7 +79,16 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+    79  |       const url = new URL(String(input));
+    80  |       calls.push(url.pathname + url.search);
+    81  |       const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+       -|       if (url.pathname === '/repos/gate6/api/branches') return json(url.searchParams.get('page') === '1' ? BRANCH_LIST.map(name => ({ name })) : []);
+    82 +|       if (url.pathname === '/repos/gate6/api/branches') {
+    83 +|         // GitHub: alphabetical, capitals first, 100 a page.
+    84 +|         const page = Number(url.searchParams.get('page')), per = Number(url.searchParams.get('per_page') ?? 30);
+    85 +|         return json([...BRANCH_LIST].sort().slice((page - 1) * per, page * per).map(name => ({ name })));
+    86 +|       }
+    87 +|       const refs = url.pathname.match(/^\/repos\/gate6\/api\/git\/matching-refs\/heads\/(.+)$/);
+    88 +|       if (refs) {
+    89 +|         const prefix = decodeURIComponent(refs[1]);
+    90 +|         return json(BRANCH_LIST.filter(n => n.startsWith(prefix)).map(n => ({ ref: `refs/heads/${n}` })));
+    91 +|       }
+    92  |       const branch = url.pathname.match(/^\/repos\/gate6\/api\/branches\/(.+)$/);
+    93  |       if (branch) {
+    94  |         const name = decodeURIComponent(branch[1]);
+@@ -89,6 +106,16 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   106  |         ]);
+   107  |       }
+   108  |       const files = url.pathname.match(/^\/repos\/gate6\/api\/pulls\/(\d+)\/files$/);
+   109 +|       if (files && PR_FILES[files[1]]) return json(PR_FILES[files[1]]);
+   110 +|       const file = url.pathname.match(/^\/repos\/gate6\/api\/contents\/(.+)$/);
+   111 +|       if (file) {
+   112 +|         const sha = BRANCH_FILES[url.searchParams.get('ref') ?? '']?.[decodeURIComponent(file[1])];
+   113 +|         return sha ? json({ sha }) : json({ message: 'Not Found' }, 404);
+   114 +|       }
+   115 +|       if (url.pathname === '/repos/gate6/api/commits') {
+   116 +|         const b = url.searchParams.get('sha') ?? '';
+   117 +|         return json((BRANCH_COMMITS[b] ?? []).map((message, i) => ({ sha: COMMIT_SHAS[b]?.[i] ?? `c${i}`, commit: { message } })));
+   118 +|       }
+   119  |       if (files) return json(files[1] === '10' ? [{ filename: 'src/controllers/x.py' }, { filename: 'src/dbchanges/db-PM-1.txt' }] : [{ filename: 'src/app.py' }]);
+   120  |       throw new Error(`unexpected ${url}`);
+   121  |     }));
+@@ -97,7 +124,7 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   124  | 
+   125  |   const checklist = () => buildChecklist({
+   126  |     project: 'PM', versions: [R],
+       -|     tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'QA Passed'), ticket('PM-3', 'Ready to Test')],
+   127 +|     tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy'), ticket('PM-3', 'Ready to Test')],
+   128  |     prs: [pr(10, 'PM-1'), pr(11, 'PM-2', { base: 'release' }), pr(12, 'PM-3', { state: 'open', mergedAt: undefined })],
+   129  |   });
+   130  | 
+@@ -113,8 +140,8 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   140  |     expect(r.database).toMatchObject({ status: 'pending', changes: [{ repo: 'gate6/api', number: 10, ticket: 'PM-1', files: ['src/dbchanges/db-PM-1.txt'] }] });
+   141  |     expect(r.recommendation).toBe('NO-GO');
+   142  |     expect(r.actions.map(a => `${a.label}: ${a.text}`)).toEqual(expect.arrayContaining([
+       -|       'Ticket PM-2: Merged into the Release Branch but not on UAT — UAT was skipped.',
+       -|       'Ticket PM-3: Not on UAT yet.',
+   143 +|       'Ticket PM-2: Merged into the Release Branch but not on UAT — UAT was skipped (missing: PR #11).',
+   144 +|       'Ticket PM-3: Not on UAT yet (missing: PR #12).',
+   145  |       'PR #11: AI Code Review Summary missing (PM-2).',
+   146  |       'PR #21: Merged into Release Branch without a ticket in the Release Tracker — mentioned in: PM-250 (release Release 6 Nov, Done).',
+   147  |       'Database gate6/api: Pre-Prod verification pending (PR #10).',
+@@ -126,6 +153,198 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   153  |     expect(calls.some(c => c.includes('/compare/preprod'))).toBe(false);
+   154  |   });
+   155  | 
+   156 +|   // Several PRs per ticket: every one must reach the branch, not just the first.
+   157 +|   const multiPR = (prs: ReleasePR[]) => buildChecklist({ project: 'PM', versions: [R], tickets: [ticket('PM-5', 'Ready to Deploy')], prs });
+   158 +|   const withCommits = async (extra: Record<string, string[]>, run: () => Promise<void>) => {
+   159 +|     const saved = Object.fromEntries(Object.entries(BRANCH_HAS).map(([k, v]) => [k, [...v]]));
+   160 +|     for (const [k, v] of Object.entries(extra)) BRANCH_HAS[k] = [...(BRANCH_HAS[k] ?? []), ...v];
+   161 +|     try { await run(); } finally {
+   162 +|       for (const k of Object.keys(BRANCH_HAS)) delete BRANCH_HAS[k];
+   163 +|       Object.assign(BRANCH_HAS, saved);
+   164 +|     }
+   165 +|   };
+   166 +| 
+   167 +|   it('a ticket is on UAT only when every one of its PRs is — a follow-up fix that never reached UAT is named', async () => {
+   168 +|     const r = await buildReadinessReport({ result: multiPR([
+   169 +|       pr(10, 'PM-5'), // merged into uat
+   170 +|       pr(31, 'PM-5', { base: 'develop' }), // the fix after QA: m31 / h31 are on neither branch
+   171 +|     ]) });
+   172 +|     expect(r.promotion.uat).toEqual({ done: 0, total: 1 });
+   173 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   174 +|   });
+   175 +| 
+   176 +|   it('an open PR whose work isn\'t on UAT keeps the ticket off UAT', async () => {
+   177 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(32, 'PM-5', { state: 'open', base: 'develop', mergedAt: undefined })]) });
+   178 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: PR #32).']);
+   179 +|   });
+   180 +| 
+   181 +|   it('the same work squash-merged into UAT covers the ticket\'s other PRs from that branch — on UAT and, once promoted, in the Release Branch', async () => {
+   182 +|     // #41 was squash-merged into uat (only its squash commit m41 is there), then UAT was merged
+   183 +|     // into the release branch. #40 (to develop) was an earlier commit of the same feature branch
+   184 +|     // (h40 is in h41's history); #42 is open from the same latest commit h41.
+   185 +|     await withCommits({ uat: ['m41'], release: ['m41'], h41: ['h40'] }, async () => {
+   186 +|       const r = await buildReadinessReport({ result: multiPR([
+   187 +|         pr(40, 'PM-5', { base: 'develop' }),
+   188 +|         pr(41, 'PM-5'),
+   189 +|         pr(42, 'PM-5', { state: 'open', base: 'develop', mergedAt: undefined, headSha: 'h41' }),
+   190 +|       ]) });
+   191 +|       expect(r.promotion).toEqual({ uat: { done: 1, total: 1 }, release: { done: 1, total: 1 } });
+   192 +|       expect(r.actions.filter(a => a.label === 'Ticket PM-5')).toEqual([]);
+   193 +|     });
+   194 +|   });
+   195 +| 
+   196 +|   it('code copied to UAT by hand (cherry-picked — other commits) counts as there when UAT has exactly the files the PR changed', async () => {
+   197 +|     PR_FILES['31'] = [{ filename: 'src/app.py', status: 'modified', sha: 'blob-fix' }, { filename: 'src/old.py', status: 'removed' }];
+   198 +|     BRANCH_FILES.uat = { 'src/app.py': 'blob-fix' }; // same content; old.py gone
+   199 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'develop' })]) });
+   200 +|     expect(r.promotion.uat).toEqual({ done: 1, total: 1 });
+   201 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).not.toContain('Not on UAT yet (missing: PR #31).');
+   202 +|   });
+   203 +| 
+   204 +|   it('…but not when UAT\'s file differs — then it is still missing', async () => {
+   205 +|     PR_FILES['31'] = [{ filename: 'src/app.py', status: 'modified', sha: 'blob-fix' }];
+   206 +|     BRANCH_FILES.uat = { 'src/app.py': 'blob-older' };
+   207 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(31, 'PM-5', { base: 'develop' })]) });
+   208 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: PR #31).']);
+   209 +|   });
+   210 +| 
+   211 +|   it('a PR that reached UAT and was reverted there since is not on UAT — and is named', async () => {
+   212 +|     BRANCH_COMMITS.uat = ['Revert "PM-5 work"\n\nThis reverts commit 0a1b2c3d4e5f.'];
+   213 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5', { mergeSha: '0a1b2c3d4e5f' })]) }); // merged into uat
+   214 +|     expect(r.promotion.uat).toEqual({ done: 0, total: 1 });
+   215 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(["Reverted on UAT (PR #10) — its code isn't on UAT any more."]);
+   216 +|   });
+   217 +| 
+   218 +|   it('a revert that was itself undone (the code is back on UAT) is not flagged', async () => {
+   219 +|     BRANCH_COMMITS.uat = ['Revert "PM-5 work"\n\nThis reverts commit 0a1b2c3d4e5f.', 'Revert "Revert "PM-5 work""\n\nThis reverts commit 9f8e7d6c5b4a.'];
+   220 +|     PR_FILES['10'] = [{ filename: 'src/login.py', status: 'modified', sha: 'blob-login' }];
+   221 +|     BRANCH_FILES.uat = { 'src/login.py': 'blob-login' }; // UAT has the PR's code again
+   222 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5', { mergeSha: '0a1b2c3d4e5f' })]) });
+   223 +|     expect(r.promotion.uat).toEqual({ done: 1, total: 1 });
+   224 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5' && /revert/i.test(a.text))).toEqual([]);
+   225 +|   });
+   226 +| 
+   227 +|   it('a PR on another Git host (never sent to GitHub) isn\'t "couldn\'t open" — nor a closed PR', async () => {
+   228 +|     const r = await buildReadinessReport({ result: multiPR([
+   229 +|       pr(10, 'PM-5'),
+   230 +|       pr(35, 'PM-5', { url: 'https://bitbucket.org/gate6/svc/pull-requests/35', repo: 'gate6/svc', verified: undefined }),
+   231 +|     ]) });
+   232 +|     expect(r.actions.some(a => a.text.startsWith('Code not checked'))).toBe(false);
+   233 +|     expect(r.prsNotOpened).toBeUndefined();
+   234 +|     expect(r.database.notChecked).toBeUndefined();
+   235 +|     expect(r.untrackedNotChecked ?? []).not.toContain('gate6/svc');
+   236 +|   });
+   237 +| 
+   238 +|   it('GitHub couldn\'t list the Release Branch\'s PRs: said in an action — never a GO', async () => {
+   239 +|     const real = globalThis.fetch;
+   240 +|     vi.stubGlobal('fetch', vi.fn(async (input: string) => (String(input).includes('/pulls?state=closed') ? new Response('{}', { status: 500 }) : real(input))));
+   241 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5')]) });
+   242 +|     expect(r.untrackedNotChecked).toEqual(['gate6/api']);
+   243 +|     expect(r.actions).toContainEqual({ label: 'Untracked PRs', text: "Couldn't check gate6/api for untracked PRs — GitHub couldn't list the Release Branch's PRs. Fetch again." });
+   244 +|     expect(r.recommendation).toBe('NO-GO');
+   245 +|   });
+   246 +| 
+   247 +|   it('a revert that was itself reverted cancels out — even after the files changed again', async () => {
+   248 +|     BRANCH_COMMITS.uat = [
+   249 +|       'Revert "Revert "PM-5 work""\n\nThis reverts commit aaaa111.', // re-applied
+   250 +|       'Revert "PM-5 work"\n\nThis reverts commit 0a1b2c3d4e5f.', // its sha is aaaa111…
+   251 +|     ];
+   252 +|     COMMIT_SHAS.uat = ['bbbb222', 'aaaa1112233'];
+   253 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5', { mergeSha: '0a1b2c3d4e5f' })]) });
+   254 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5' && /revert/i.test(a.text))).toEqual([]);
+   255 +|   });
+   256 +| 
+   257 +|   it('an unrelated branch named like "feature/revert-10-…" is not a revert of PR #10', async () => {
+   258 +|     BRANCH_COMMITS.uat = ['Merge pull request #300 from gate6/feature/revert-10-step-login\n\nRevert step login'];
+   259 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5')]) });
+   260 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5' && /revert/i.test(a.text))).toEqual([]);
+   261 +|   });
+   262 +| 
+   263 +|   it('GitHub couldn\'t list a branch\'s commits: reverts are "not checked" — never assumed none', async () => {
+   264 +|     const real = globalThis.fetch;
+   265 +|     vi.stubGlobal('fetch', vi.fn(async (input: string) => (String(input).includes('/commits?sha=uat') ? new Response('{}', { status: 500 }) : real(input))));
+   266 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5')]) });
+   267 +|     expect(r.promotion.uat.done).toBe(0);
+   268 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text))
+   269 +|       .toEqual(["Code not fully checked on UAT — GitHub couldn't list its commits to look for reverts. Fetch again."]);
+   270 +|     expect(r.recommendation).toBe('NO-GO');
+   271 +|   });
+   272 +| 
+   273 +|   it('reverted, but the ticket\'s work came back with a later PR on UAT: not "reverted"', async () => {
+   274 +|     BRANCH_COMMITS.uat = ['Revert "PM-5 work"\n\nThis reverts commit 0a1b2c3d4e5f.'];
+   275 +|     const r = await buildReadinessReport({ result: multiPR([
+   276 +|       pr(10, 'PM-5', { mergeSha: '0a1b2c3d4e5f', mergedAt: '2026-10-20T10:00:00Z' }),
+   277 +|       pr(36, 'PM-5', { mergedAt: '2026-10-22T10:00:00Z' }), // merged into uat afterwards
+   278 +|     ]) });
+   279 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5' && /revert/i.test(a.text))).toEqual([]);
+   280 +|   });
+   281 +| 
+   282 +|   it('more commits on the branch than are read: older reverts can\'t be ruled out — "not fully checked"', async () => {
+   283 +|     BRANCH_COMMITS.uat = Array.from({ length: 100 }, (_, i) => `Fix ${i}`); // every page is full
+   284 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5')]) });
+   285 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text))
+   286 +|       .toEqual(["Code not fully checked on UAT — GitHub couldn't list its commits to look for reverts. Fetch again."]);
+   287 +|   });
+   288 +| 
+   289 +|   it('a GitHub revert PR ("Reverts gate6/api#10") counts too', async () => {
+   290 +|     BRANCH_COMMITS.uat = ['Merge pull request #99 from gate6/revert-10-feature/PM-5\n\nReverts gate6/api#10'];
+   291 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5')]) });
+   292 +|     // Its merge commit m10 is still in the Release Branch: shipped code that UAT no longer has.
+   293 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text))
+   294 +|       .toEqual(['In the Release Branch, but reverted on UAT (PR #10) — check whether it should still ship.']);
+   295 +|   });
+   296 +| 
+   297 +|   it('a PR GitHub couldn\'t open: the ticket\'s code is "not checked" — never counted as on UAT, never skipped', async () => {
+   298 +|     const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(34, 'PM-5', { verified: false })]) });
+   299 +|     expect(r.promotion.uat).toEqual({ done: 0, total: 0 }); // #10 is on UAT, but #34 can't be checked
+   300 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(["Code not checked on UAT / the Release Branch — GitHub couldn't open PR #34."]);
+   301 +|     expect(r.recommendation).toBe('NO-GO');
+   302 +|   });
+   303 +| 
+   304 +|   it('names the repo of a missing PR when the ticket\'s PRs are in several repos', () => {
+   305 +|     const t = { ...ticket('PM-5', 'Ready to Deploy') };
+   306 +|     const result = buildChecklist({ project: 'PM', versions: [R], tickets: [t], prs: [
+   307 +|       pr(10, 'PM-5'),
+   308 +|       pr(7, 'PM-5', { url: 'https://github.com/gate6/portal/pull/7', repo: 'gate6/portal' }),
+   309 +|     ] });
+   310 +|     const r = assembleReport({
+   311 +|       result, jiraBaseUrl: 'https://j', reviewed: new Set(), untracked: [], dbChanges: [], dbVerified: null,
+   312 +|       branches: [{ repo: 'gate6/api', uat: 'uat', release: 'release', source: 'detected' }, { repo: 'gate6/portal', uat: 'uat', release: 'release', source: 'detected' }],
+   313 +|       presence: new Map([['PM-5', { uat: false, release: false, missing: { uat: ['https://github.com/gate6/portal/pull/7'], release: ['https://github.com/gate6/portal/pull/7'] } }]]),
+   314 +|     });
+   315 +|     expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['Not on UAT yet (missing: portal PR #7).']);
+   316 +|   });
+   317 +| 
+   318 +|   it('every PR in the Release Branch too: on UAT, but a later PR wasn\'t promoted', async () => {
+   319 +|     await withCommits({ uat: ['m33'] }, async () => {
+   320 +|       const r = await buildReadinessReport({ result: multiPR([pr(10, 'PM-5'), pr(33, 'PM-5')]) }); // m10 is in release, m33 isn't
+   321 +|       expect(r.promotion).toEqual({ uat: { done: 1, total: 1 }, release: { done: 0, total: 1 } });
+   322 +|       expect(r.actions.filter(a => a.label === 'Ticket PM-5').map(a => a.text)).toEqual(['On UAT, not merged into the Release Branch yet (missing: PR #33).']);
+   323 +|     });
+   324 +|   });
+   325 +| 
+   326 +|   it('a repo with over 1,000 branches: still finds uat and the release branch (they sort after the PM-… branches), never a ticket branch', async () => {
+   327 +|     const tickets = Array.from({ length: 1200 }, (_, i) => `PM-${10000 + i}-fix`);
+   328 +|     BRANCH_LIST.splice(0, BRANCH_LIST.length, ...tickets, 'PM-18169-uat', 'main', 'uat', 'release-30oct2026');
+   329 +|     const r = await buildReadinessReport({ result: checklist() });
+   330 +|     expect(r.branches).toEqual([{ repo: 'gate6/api', uat: 'uat', release: 'release-30oct2026', source: 'detected' }]);
+   331 +|     expect(calls.some(c => c.startsWith('/repos/gate6/api/git/matching-refs/heads/'))).toBe(true);
+   332 +|   });
+   333 +| 
+   334 +|   it('a repo with only a ticket branch named "…uat" has no UAT branch — it is reported, not guessed', async () => {
+   335 +|     BRANCH_LIST.splice(0, BRANCH_LIST.length, 'main', 'PM-18169-uat', 'release');
+   336 +|     const r = await buildReadinessReport({ result: checklist() });
+   337 +|     expect(r.branches[0].uat).toBeNull();
+   338 +|   });
+   339 +| 
+   340 +|   it('untracked PRs: a repo that couldn\'t be searched is said so — never "None"', async () => {
+   341 +|     BRANCH_LIST.splice(0, BRANCH_LIST.length, 'main', 'uat', 'release/sprint-41'); // nothing named after this release
+   342 +|     const r = await buildReadinessReport({ result: checklist() });
+   343 +|     expect(r.untracked).toEqual([]);
+   344 +|     expect(r.untrackedNotChecked).toEqual(['gate6/api']);
+   345 +|     expect(reportRows(r).find(x => x.label === 'Untracked PRs')?.value).toBe('None found · not checked in 1 repo (api)');
+   346 +|   });
+   347 +| 
+   348  |   it('remembers the Pre-Prod database sign-off for the release', async () => {
+   349  |     await saveBranchConfig('PM', { uat: 'uat', release: 'release' }, null);
+   350  |     await setDbVerification('PM', ['14602'], true, '[REDACTED:email]', ['https://github.com/gate6/api/pull/10@h10']);
+
+### File: lib/release-readiness-data.ts  (status: modified; +203/-30)
+@@ -17,7 +17,7 @@ import { findTicketKeys } from './ticket-keys';
+    17  | import { isDatabaseChange } from './pr-context';
+    18  | import type { ChecklistResult, ReleasePR, ReleaseVersion } from './release-checklist';
+    19  | import {
+       -|   assembleReport, detectBranches, releaseBranchName, ENVS, type BranchConfig, type DbChange, type DbVerification, type Env, type Presence,
+    20 +|   assembleReport, couldntOpen, detectBranches, releaseBranchName, ENVS, type BranchConfig, type DbChange, type DbVerification, type Env, type Presence,
+    21  |   type ReadinessReport, type RepoBranches, type UntrackedPR,
+    22  | } from './release-readiness';
+    23  | 
+@@ -101,8 +101,31 @@ async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promis
+   101  | 
+   102  | const branchPath = (branch: string) => branch.split('/').map(encodeURIComponent).join('/');
+   103  | 
+       -| /** Is any of the commits in the branch? true / false, or null when the branch doesn't exist. */
+       -| function containment(headers: Record<string, string>) {
+   104 +| /** How many of a PR's files the content check compares at most (one GitHub call each). */
+   105 +| const MAX_CONTENT_FILES = 20;
+   106 +| /** PRs of one ticket checked against a branch at a time. */
+   107 +| const STATE_CONCURRENCY = 4;
+   108 +| const CONTENT_CONCURRENCY = 5;
+   109 +| /** Commits read from a branch to find reverts (newest first). */
+   110 +| const REVERT_SCAN_PAGES = 10;
+   111 +| 
+   112 +| /** Where a ticket's PRs (in one repo) stand on a branch: `missing` — not there; `reverted` —
+   113 +|  *  there, but undone by a revert on the branch since. null when the branch doesn't exist.
+   114 +|  *  Every PR must be there, not just one: a fix pushed after the first PR has to reach the
+   115 +|  *  branch too. A PR is there when:
+   116 +|  *   - it was merged into the branch, or its merge commit or latest commit is in the branch, or
+   117 +|  *   - its latest commit is part of another PR of the ticket that is there (the same work,
+   118 +|  *     e.g. squash-merged into UAT from the same feature branch), or
+   119 +|  *   - the branch has exactly the code the PR changed — every file it touched is the same
+   120 +|  *     on the branch (copied there by hand: cherry-picked, so under other commits). */
+   121 +| export interface BranchState {
+   122 +|   missing: ReleasePR[];
+   123 +|   reverted: ReleasePR[];
+   124 +|   /** GitHub couldn't list the branch's commits, so reverts couldn't be looked for. */
+   125 +|   revertsUnknown: boolean;
+   126 +| }
+   127 +| 
+   128 +| function containment(headers: Record<string, string>, opts: { since?: string } = {}) {
+   129  |   const cache = new Map<string, Promise<boolean | null>>();
+   130  |   const branchExists = new Map<string, Promise<boolean>>();
+   131  |   const exists = (repo: string, branch: string) => {
+@@ -110,20 +133,130 @@ function containment(headers: Record<string, string>) {
+   133  |     if (!branchExists.has(k)) branchExists.set(k, gh(`/repos/${repo}/branches/${branchPath(branch)}`, headers).then(r => r.status === 200));
+   134  |     return branchExists.get(k)!;
+   135  |   };
+       -|   const one = (repo: string, branch: string, sha: string) => {
+       -|     const k = `${repo}|${branch}|${sha}`;
+   136 +|   /** Is the commit in `ref` (a branch, or another commit's history)? */
+   137 +|   const one = (repo: string, ref: string, sha: string) => {
+   138 +|     const k = `${repo}|${ref}|${sha}`;
+   139  |     if (!cache.has(k)) {
+       -|       cache.set(k, gh<{ status?: string }>(`/repos/${repo}/compare/${branchPath(branch)}...${sha}`, headers)
+   140 +|       cache.set(k, gh<{ status?: string }>(`/repos/${repo}/compare/${branchPath(ref)}...${sha}`, headers)
+   141  |         // "behind" / "identical": the commit is already in the branch.
+   142  |         .then(r => (r.data ? r.data.status === 'behind' || r.data.status === 'identical' : null)));
+   143  |     }
+   144  |     return cache.get(k)!;
+   145  |   };
+       -|   return { exists, async contains(repo: string, branch: string, shas: string[]): Promise<boolean | null> {
+       -|     if (!(await exists(repo, branch))) return null;
+       -|     for (const sha of shas) if (await one(repo, branch, sha)) return true;
+   146 +|   async function directlyIn(repo: string, branch: string, pr: ReleasePR): Promise<boolean> {
+   147 +|     if (pr.state === 'merged' && pr.base === branch) return true;
+   148 +|     for (const sha of [pr.mergedAt ? pr.mergeSha : undefined, pr.headSha]) {
+   149 +|       if (sha && (await one(repo, branch, sha))) return true;
+   150 +|     }
+   151  |     return false;
+       -|   } };
+   152 +|   }
+   153 +| 
+   154 +|   /** A PR's changed files (read once, for every branch). */
+   155 +|   type File = { filename?: string; status?: string; sha?: string; previous_filename?: string };
+   156 +|   const fileLists = new Map<string, Promise<File[] | null>>();
+   157 +|   const filesOf = (repo: string, pr: ReleasePR) => {
+   158 +|     const k = `${repo}|${pr.number}`;
+   159 +|     if (!fileLists.has(k)) fileLists.set(k, gh<File[]>(`/repos/${repo}/pulls/${pr.number}/files?per_page=100`, headers).then(r => r.data));
+   160 +|     return fileLists.get(k)!;
+   161 +|   };
+   162 +|   /** Does the branch hold exactly the files the PR left behind (same content, or removed)? */
+   163 +|   const content = new Map<string, Promise<boolean>>();
+   164 +|   const sameContent = (repo: string, branch: string, pr: ReleasePR) => {
+   165 +|     const k = `${repo}|${branch}|${pr.number}`;
+   166 +|     if (!content.has(k)) {
+   167 +|       content.set(k, (async () => {
+   168 +|         const files = await filesOf(repo, pr);
+   169 +|         if (!files?.length || files.length > MAX_CONTENT_FILES || files.some(f => !f.filename)) return false;
+   170 +|         const at = (path: string) => gh<{ sha?: string }>(`/repos/${repo}/contents/${branchPath(path)}?ref=${encodeURIComponent(branch)}`, headers);
+   171 +|         const same = await mapLimit(files, CONTENT_CONCURRENCY, async f => {
+   172 +|           const there = await at(f.filename!);
+   173 +|           if (f.status === 'removed' ? there.status !== 404 : !there.data?.sha || there.data.sha !== f.sha) return false;
+   174 +|           return !(f.status === 'renamed' && f.previous_filename && (await at(f.previous_filename)).status !== 404);
+   175 +|         });
+   176 +|         return same.every(Boolean);
+   177 +|       })());
+   178 +|     }
+   179 +|     return content.get(k)!;
+   180 +|   };
+   181 +| 
+   182 +|   /** The reverts on a branch since the release's work started: the commits and PRs they undid.
+   183 +|    *  A revert that was itself reverted (the work re-applied) doesn't count. `ok` false: GitHub
+   184 +|    *  couldn't list the branch's commits — reverts are unknown, not "none". */
+   185 +|   type Scan = { ok: boolean; shas: string[]; prs: Set<number> };
+   186 +|   const revertCache = new Map<string, Promise<Scan>>();
+   187 +|   const revertsOn = (repo: string, branch: string) => {
+   188 +|     const k = `${repo}|${branch}`;
+   189 +|     if (!revertCache.has(k)) {
+   190 +|       revertCache.set(k, (async () => {
+   191 +|         type Entry = { sha: string; pr: number | null; shas: string[]; prs: number[] };
+   192 +|         const entries: Entry[] = [];
+   193 +|         let ok = true;
+   194 +|         for (let page = 1; page <= REVERT_SCAN_PAGES; page++) {
+   195 +|           const since = opts.since ? `&since=${encodeURIComponent(`${opts.since}T00:00:00Z`)}` : '';
+   196 +|           const res = await gh<{ sha?: string; commit?: { message?: string } }[]>(`/repos/${repo}/commits?sha=${encodeURIComponent(branch)}&per_page=100&page=${page}${since}`, headers);
+   197 +|           if (!res.data) { ok = false; break; }
+   198 +|           for (const c of res.data) {
+   199 +|             const msg = c.commit?.message ?? '';
+   200 +|             if (!/revert/i.test(msg)) continue;
+   201 +|             const own = msg.match(/Merge pull request #(\d+)/) ?? msg.match(/\(#(\d+)\)\s*$/m);
+   202 +|             entries.push({
+   203 +|               sha: (c.sha ?? '').toLowerCase(),
+   204 +|               pr: own ? Number(own[1]) : null,
+   205 +|               shas: [...msg.matchAll(/This reverts commit ([0-9a-f]{7,40})/gi)].map(m => m[1].toLowerCase()),
+   206 +|               // GitHub's revert PRs: "Reverts owner/repo#N", from a branch it names "revert-N-…".
+   207 +|               prs: [...msg.matchAll(/Reverts [\w.-]+\/[\w.-]+#(\d+)/g), ...msg.matchAll(/Merge pull request #\d+ from [\w.-]+\/revert-(\d+)-/g)].map(m => Number(m[1])),
+   208 +|             });
+   209 +|           }
+   210 +|           if (res.data.length < 100) break;
+   211 +|           // Still more commits than are read: older reverts can't be ruled out.
+   212 +|           if (page === REVERT_SCAN_PAGES) ok = false;
+   213 +|         }
+   214 +|         const undoes = (by: Entry, e: Entry) => by !== e
+   215 +|           && ((!!e.sha && by.shas.some(x => e.sha.startsWith(x))) || (e.pr !== null && by.prs.includes(e.pr)));
+   216 +|         const live = entries.filter(e => !entries.some(by => undoes(by, e)));
+   217 +|         return { ok, shas: live.flatMap(e => e.shas), prs: new Set(live.flatMap(e => e.prs)) };
+   218 +|       })());
+   219 +|     }
+   220 +|     return revertCache.get(k)!;
+   221 +|   };
+   222 +|   /** Undone on the branch: a revert names it (its commit, or the PR) — and the branch no longer
+   223 +|    *  has its code. null: GitHub couldn't list the branch's commits, so it can't be said. */
+   224 +|   async function wasReverted(repo: string, branch: string, pr: ReleasePR): Promise<boolean | null> {
+   225 +|     const r = await revertsOn(repo, branch);
+   226 +|     const mine = [pr.mergeSha, pr.headSha].filter((x): x is string => !!x).map(x => x.toLowerCase());
+   227 +|     const named = r.prs.has(pr.number) || r.shas.some(s => mine.some(m => m.startsWith(s) || s.startsWith(m)));
+   228 +|     if (named) return !(await sameContent(repo, branch, pr));
+   229 +|     return r.ok ? false : null;
+   230 +|   }
+   231 +| 
+   232 +|   return { exists, async state(repo: string, branch: string, prs: ReleasePR[]): Promise<BranchState | null> {
+   233 +|     if (!(await exists(repo, branch))) return null;
+   234 +|     const inBranch: ReleasePR[] = [];
+   235 +|     const rest: ReleasePR[] = [];
+   236 +|     const direct = await mapLimit(prs, STATE_CONCURRENCY, pr => directlyIn(repo, branch, pr));
+   237 +|     prs.forEach((pr, i) => (direct[i] ? inBranch : rest).push(pr));
+   238 +|     // The rest: there when their latest commit is in the history of one that is (same work),
+   239 +|     // or when the branch has exactly the code they changed (cherry-picked).
+   240 +|     const missing: ReleasePR[] = [];
+   241 +|     for (const pr of rest) {
+   242 +|       let covered = false;
+   243 +|       for (const d of inBranch) {
+   244 +|         if (pr.headSha && d.headSha && (d.headSha === pr.headSha || (await one(repo, d.headSha, pr.headSha)))) { covered = true; break; }
+   245 +|       }
+   246 +|       // Only merged work can have been copied over (an open PR's code isn't anywhere yet).
+   247 +|       if (covered || (pr.state === 'merged' && (await sameContent(repo, branch, pr)))) inBranch.push(pr);
+   248 +|       else missing.push(pr);
+   249 +|     }
+   250 +|     // There, but undone since by a revert on the branch.
+   251 +|     const undone = await mapLimit(inBranch, STATE_CONCURRENCY, pr => wasReverted(repo, branch, pr));
+   252 +|     const revertsUnknown = undone.some(x => x === null);
+   253 +|     // A reverted PR whose work came back with a later PR of the ticket (merged after it, and
+   254 +|     // not reverted itself) isn't undone: the ticket's code is on the branch again.
+   255 +|     const kept = inBranch.filter((_, i) => !undone[i]);
+   256 +|     const reverted = inBranch.filter((pr, i) => undone[i]
+   257 +|       && !kept.some(k => k !== pr && !!k.mergedAt && !!pr.mergedAt && k.mergedAt > pr.mergedAt));
+   258 +|     return { missing, reverted, revertsUnknown };
+   259 +|   }, filesOf };
+   260  | }
+   261  | 
+   262  | // ─── The report ──────────────────────────────────────────────────────────────
+@@ -141,14 +274,33 @@ function windowStart(versions: ReleaseVersion[], all: ReleaseVersion[]): string
+   274  | 
+   275  | type RawPull = { html_url?: string; number?: number; title?: string; body?: string | null; merged_at?: string | null; head?: { ref?: string } };
+   276  | 
+       -| /** Every branch name in a repo (up to 1,000). */
+   277 +| const LIST_PAGES = 10;
+   278 +| /** Name starts of the branches the release check looks for (UAT, release, old Pre-Prod). Git
+   279 +|  *  names are case-sensitive, so the usual spellings are each asked for. */
+   280 +| const ENV_BRANCH_PREFIXES = ['uat', 'UAT', 'Uat', 'env/', 'environment/', 'release', 'Release', 'RELEASE', 'pre', 'Pre', 'PRE'];
+   281 +| 
+   282 +| /** The repo's branch names: the first 1,000, and — when it has more — every branch whose name
+   283 +|  *  starts like a UAT / release / Pre-Prod branch. GitHub lists branches alphabetically with
+   284 +|  *  capitals first, so in a repo with over 1,000 branches (PM-… ticket branches) `uat` and
+   285 +|  *  `release-…` come after the first 1,000 and would otherwise be missed. */
+   286  | export async function listBranches(repo: string, headers: Record<string, string>): Promise<string[]> {
+   287  |   const names: string[] = [];
+       -|   for (let page = 1; page <= 10; page++) {
+   288 +|   let more = false;
+   289 +|   for (let page = 1; page <= LIST_PAGES; page++) {
+   290  |     const res = await gh<{ name?: string }[]>(`/repos/${repo}/branches?per_page=100&page=${page}`, headers);
+       -|     if (!res.data) break;
+   291 +|     if (!res.data) {
+   292 +|       more = page > 1; // a page failed part-way: ask for the environment branches directly too
+   293 +|       break;
+   294 +|     }
+   295  |     names.push(...res.data.map(b => b.name ?? '').filter(Boolean));
+   296  |     if (res.data.length < 100) break;
+   297 +|     if (page === LIST_PAGES) more = true;
+   298 +|   }
+   299 +|   if (more) {
+   300 +|     const found = await Promise.all(ENV_BRANCH_PREFIXES.map(prefix =>
+   301 +|       gh<{ ref?: string }[]>(`/repos/${repo}/git/matching-refs/heads/${branchPath(prefix)}`, headers)
+   302 +|         .then(r => (Array.isArray(r.data) ? r.data.map(x => (x.ref ?? '').replace(/^refs\/heads\//, '')).filter(Boolean) : []))));
+   303 +|     for (const name of found.flat()) if (!names.includes(name)) names.push(name);
+   304  |   }
+   305  |   return names;
+   306  | }
+@@ -233,33 +385,40 @@ export async function buildReadinessReport(opts: {
+   385  |     return v ? b.releaseFor.get(v.id) ?? null : null;
+   386  |   };
+   387  | 
+       -|   // 1. Promotion path — UAT, Release Branch — per ticket, in every repo it changes.
+   388 +|   // 1. Promotion path — UAT, Release Branch — per ticket, in every repo it changes. A ticket is
+   389 +|   // on a branch only when every one of its PRs (merged or still open) is.
+   390  |   const presence = new Map<string, Presence>();
+   391 +|   // Reverts are looked for in the branches' commits since the earliest merge of these PRs.
+   392 +|   const since = r.prs.map(p => p.mergedAt?.slice(0, 10)).filter((d): d is string => !!d).sort()[0];
+   393 +|   const has = containment(headers, { since }); // also shares each PR's file list with step 4
+   394  |   if (branches.length) {
+   395  |     onStatus('Checking each ticket on UAT and the Release Branch…');
+       -|     const has = containment(headers);
+   396  |     await mapLimit(r.tickets.filter(t => githubPRs(t).length), CONCURRENCY, async t => {
+   397  |       const prs = githubPRs(t);
+       -|       const p: Presence = { uat: null, release: null };
+   398 +|       const p: Presence = { uat: null, release: null, missing: {}, reverted: {} };
+   399  |       for (const env of ENVS) {
+   400  |         let all: boolean | null = true;
+   401 +|         const missing: string[] = [];
+   402 +|         const reverted: string[] = [];
+   403  |         for (const repo of [...new Set(prs.map(pr => pr.repo))]) {
+   404  |           const branch = branchFor(repo, env, t);
+       -|           if (!branch) {
+       -|             all = null;
+       -|             break;
+       -|           }
+       -|           const own = prs.filter(pr => pr.repo === repo);
+       -|           const mergedHere = own.some(pr => pr.state === 'merged' && pr.base === branch);
+       -|           const shas = own.flatMap(pr => [pr.mergedAt ? pr.mergeSha : undefined, pr.headSha]).filter((s): s is string => !!s);
+       -|           const inBranch = mergedHere ? true : await has.contains(repo, branch, shas);
+       -|           if (inBranch === null) {
+   405 +|           const state = branch ? await has.state(repo, branch, prs.filter(pr => pr.repo === repo)) : null;
+   406 +|           if (state === null) {
+   407  |             all = null;
+   408  |             break;
+   409  |           }
+       -|           if (!inBranch) all = false;
+   410 +|           missing.push(...state.missing.map(pr => pr.url));
+   411 +|           reverted.push(...state.reverted.map(pr => pr.url));
+   412 +|           if (state.revertsUnknown) (p.revertsUnchecked ??= []).push(env);
+   413  |         }
+   414 +|         if (all && (missing.length || reverted.length)) all = false;
+   415 +|         // Every PR seemed there, but reverts couldn't be looked for: can't say it's there.
+   416 +|         if (all && p.revertsUnchecked?.includes(env)) all = null;
+   417  |         p[env] = all;
+   418 +|         if (all === false) {
+   419 +|           if (missing.length) p.missing![env] = missing;
+   420 +|           if (reverted.length) p.reverted![env] = reverted;
+   421 +|         }
+   422  |       }
+   423  |       presence.set(t.key, p);
+   424  |     });
+@@ -278,6 +437,10 @@ export async function buildReadinessReport(opts: {
+   437  |   // 3. Untracked PRs — merged into a Release Branch, but no ticket of this release links them.
+   438  |   const untracked: UntrackedPR[] = [];
+   439  |   const withRelease = repos.filter(repo => [...(resolved.get(repo)?.releaseFor.values() ?? [])].some(Boolean));
+   440 +|   // Repos that couldn't be searched: no release branch found, GitHub couldn't open their PRs,
+   441 +|   // or GitHub couldn't list the branch's PRs.
+   442 +|   const allRepos = [...new Set(r.prs.filter(p => p.verified || couldntOpen(p)).map(p => p.repo).filter(Boolean))];
+   443 +|   const untrackedNotChecked = allRepos.filter(repo => !withRelease.includes(repo));
+   444  |   if (withRelease.length) {
+   445  |     onStatus('Looking for PRs merged into the Release Branch without a ticket…');
+   446  |     const all = await fetchAllVersions(r.project).catch(() => r.versions);
+@@ -291,7 +454,11 @@ export async function buildReadinessReport(opts: {
+   454  |       for (const branch of new Set([...b.releaseFor.values()].filter((x): x is string => !!x))) {
+   455  |         for (let page = 1; page <= MAX_UNTRACKED_PAGES; page++) {
+   456  |           const res = await gh<RawPull[]>(`/repos/${repo}/pulls?state=closed&base=${encodeURIComponent(branch)}&sort=updated&direction=desc&per_page=100&page=${page}`, headers);
+       -|           if (!res.data) break;
+   457 +|           if (!res.data) {
+   458 +|             // Any page missing: the PRs on it weren't looked at — "not checked", never "None".
+   459 +|             if (!untrackedNotChecked.includes(repo)) untrackedNotChecked.push(repo);
+   460 +|             break;
+   461 +|           }
+   462  |           found.push(...res.data.filter(p => p.merged_at && p.merged_at.slice(0, 10) >= since && !promotion.has((p.head?.ref ?? '').toLowerCase())));
+   463  |           if (res.data.length < 100) break;
+   464  |         }
+@@ -318,16 +485,22 @@ export async function buildReadinessReport(opts: {
+   485  |   const dbChanges: DbChange[] = [];
+   486  |   const ticketOf = new Map<string, string>();
+   487  |   for (const t of r.tickets) for (const u of t.prs) if (!ticketOf.has(u)) ticketOf.set(u, t.key);
+   488 +|   // PRs GitHub couldn't open, or whose files it couldn't list: unknown, not "no changes".
+   489 +|   const dbNotChecked = r.prs.filter(couldntOpen).map(p => p.url);
+   490  |   await mapLimit(r.prs.filter(p => p.verified && p.state !== 'closed'), CONCURRENCY, async pr => {
+       -|     const res = await gh<{ filename?: string }[]>(`/repos/${pr.repo}/pulls/${pr.number}/files?per_page=100`, headers);
+       -|     const files = (res.data ?? []).map(f => f.filename ?? '').filter(isDatabaseChange);
+   491 +|     const res = { data: await has.filesOf(pr.repo, pr) };
+   492 +|     if (!res.data) {
+   493 +|       dbNotChecked.push(pr.url);
+   494 +|       return;
+   495 +|     }
+   496 +|     const files = res.data.map(f => f.filename ?? '').filter(isDatabaseChange);
+   497  |     if (files.length) dbChanges.push({ repo: pr.repo, pr: pr.url, number: pr.number, ticket: ticketOf.get(pr.url) ?? '', files, headSha: pr.headSha });
+   498  |   });
+   499  |   dbChanges.sort((a, b) => a.repo.localeCompare(b.repo) || a.number - b.number);
+   500  |   const dbVerified = dbChanges.length ? await getDbVerification(r.project, r.versions.map(v => v.id)) : null;
+   501  | 
+   502  |   return assembleReport({
+       -|     result: r, jiraBaseUrl, branches, presence, reviewed, untracked, dbChanges, dbVerified,
+   503 +|     result: r, jiraBaseUrl, branches, presence, reviewed, untracked, untrackedNotChecked, dbChanges, dbNotChecked, dbVerified,
+   504  |     notes: [...new Set(notes)], now: opts.now,
+   505  |   });
+   506  | }
+
+### File: lib/release-readiness.test.ts  (status: modified; +98/-4)
+@@ -3,9 +3,9 @@ import { createElement } from 'react';
+     3  | import { renderToStaticMarkup } from 'react-dom/server';
+     4  | import { buildChecklist, type ReleasePR, type ReleaseTicket } from './release-checklist';
+     5  | import {
+       -|   assembleReport, dbChangeId, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     6 +|   actionGroup, assembleReport, databaseLine, dbChangeId, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     7  | } from './release-readiness';
+       -| import ReadinessCard, { executiveSummary, nextSteps, ReadinessReportPrint } from '../components/ReadinessReport';
+     8 +| import ReadinessCard, { executiveSummary, nextSteps, ReadinessReportPrint, rowTone } from '../components/ReadinessReport';
+     9  | 
+    10  | // The Release Checklist Summary: the GO / NO-GO report in the release manager's format —
+    11  | // tickets ready to deploy, AI code review, merged into the Release Branch through UAT,
+@@ -24,7 +24,7 @@ const all = (v: boolean | null): Presence => ({ uat: v, release: v });
+    24  | const clean = () => {
+    25  |   const result = buildChecklist({
+    26  |     project: 'PM', versions: [R],
+       -|     tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'QA Passed')],
+    27 +|     tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy')],
+    28  |     prs: [pr(10, ['PM-1']), pr(11, ['PM-2'])],
+    29  |   });
+    30  |   return {
+@@ -53,11 +53,30 @@ describe('GO', () => {
+    53  | });
+    54  | 
+    55  | describe('NO-GO, with one action line for each thing to fix', () => {
+    56 +|   it('PRs GitHub couldn\'t open may hold database changes — "not checked", never "No database changes", and no GO', () => {
+    57 +|     const r = assembleReport({ ...clean(), dbNotChecked: ['https://github.com/gate6/poolbrain-api/pull/5567'] });
+    58 +|     expect(databaseLine(r)).toBe("No database changes found · 1 PR not checked (GitHub couldn't open it)");
+    59 +|     expect(r.actions).toEqual([{ label: 'Database check', text: "1 PR couldn't be checked for database changes — GitHub couldn't open it (poolbrain-api #5567)." }]);
+    60 +|     expect(r.recommendation).toBe('NO-GO');
+    61 +|   });
+    62 +| 
+    63 +|   it('ticking the database keeps the "not checked" line — the sign-off only covers changes that were seen', () => {
+    64 +|     const base = assembleReport({
+    65 +|       ...clean(),
+    66 +|       dbChanges: [{ repo: 'gate6/api', pr: 'https://github.com/gate6/api/pull/10', number: 10, ticket: 'PM-1', files: ['db/1.sql'], headSha: 'h10' }],
+    67 +|       dbNotChecked: ['https://github.com/gate6/api/pull/11'],
+    68 +|     });
+    69 +|     const ticked = withDbVerification(base, { by: '[REDACTED:email]', at: '2026-10-30T10:00:00Z', prs: ['https://github.com/gate6/api/pull/10@h10'] });
+    70 +|     expect(databaseLine(ticked)).toBe("Verified on Pre-Prod by [REDACTED:email] · 1 PR not checked (GitHub couldn't open it)");
+    71 +|     expect(ticked.actions.map(a => a.label)).toEqual(['Database check']);
+    72 +|     expect(ticked.recommendation).toBe('NO-GO');
+    73 +|   });
+    74 +| 
+    75  |   const input = () => {
+    76  |     const base = clean();
+    77  |     const result = buildChecklist({
+    78  |       project: 'PM', versions: [R],
+       -|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'QA Passed'), ticket('PM-3', 'Ready to Test'), ticket('PM-4', 'Ready to Deploy')],
+    79 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'Ready to Deploy'), ticket('PM-3', 'Ready to Test'), ticket('PM-4', 'Ready to Deploy')],
+    80  |       prs: [pr(10, ['PM-1']), pr(11, ['PM-2']), pr(12, ['PM-3'])],
+    81  |     });
+    82  |     return {
+@@ -76,6 +95,74 @@ describe('NO-GO, with one action line for each thing to fix', () => {
+    95  |     };
+    96  |   };
+    97  | 
+    98 +|   it('every action line lands in its own group on the page (none in "Other"), and failing rows aren\'t green', () => {
+    99 +|     const r = assembleReport({
+   100 +|       ...input(),
+   101 +|       presence: new Map<string, Presence>([
+   102 +|         ['PM-1', all(true)],
+   103 +|         ['PM-2', { uat: false, release: true }],
+   104 +|         ['PM-3', { uat: true, release: false, missing: { release: ['https://github.com/gate6/api/pull/12'] } }],
+   105 +|       ]),
+   106 +|       dbNotChecked: ['https://github.com/gate6/api/pull/99'],
+   107 +|       untrackedNotChecked: ['gate6/api'],
+   108 +|     });
+   109 +|     const groups = r.actions.map(a => `${actionGroup(a)} ← ${a.label}: ${a.text}`);
+   110 +|     expect(groups.filter(g => g.startsWith('other'))).toEqual([]);
+   111 +|     for (const id of ['not-ready', 'no-pr', 'uat', 'release', 'untracked', 'ai-review', 'database']) {
+   112 +|       expect(groups.some(g => g.startsWith(`${id} ←`)), id).toBe(true);
+   113 +|     }
+   114 +|     // A renamed row would fall through to green: these rows are failing here.
+   115 +|     const tone = (label: string) => rowTone(r, reportRows(r).find(x => x.label.startsWith(label))!.label);
+   116 +|     expect(tone('Release tickets')).toBe('bad');
+   117 +|     expect(tone('AI Code Review Summary')).toBe('warn');
+   118 +|     expect(tone('Promotion path')).toBe('bad');
+   119 +|     expect(tone('Untracked PRs')).toBe('bad');
+   120 +|     expect(tone('Database readiness')).toBe('warn');
+   121 +|   });
+   122 +| 
+   123 +|   it('PDF next steps: a reverted ticket isn\'t "promote it", a PR GitHub couldn\'t open is "fix the link"', () => {
+   124 +|     const r = assembleReport(clean());
+   125 +|     const steps = nextSteps({ ...r, recommendation: 'NO-GO', actions: [
+   126 +|       { label: 'Ticket PM-1', text: "Reverted on UAT (PR #10) — its code isn't on UAT any more." },
+   127 +|       { label: 'Ticket PM-2', text: "Code not checked on UAT / the Release Branch — GitHub couldn't open PR #11." },
+   128 +|       { label: 'Ticket PM-3', text: 'Not on UAT yet (missing: PR #12).' },
+   129 +|     ] });
+   130 +|     expect(steps.some(x => x.startsWith('Promote 1 ticket through UAT'))).toBe(true); // only PM-3
+   131 +|     expect(steps.some(x => x.startsWith('Decide whether 1 reverted ticket should still ship'))).toBe(true);
+   132 +|     expect(steps.some(x => x.startsWith("Fix the PR links GitHub couldn't open"))).toBe(true);
+   133 +|   });
+   134 +| 
+   135 +|   it('never says "On UAT" when UAT couldn\'t be checked', () => {
+   136 +|     const r = assembleReport({ ...clean(), presence: new Map<string, Presence>([['PM-1', all(true)], ['PM-2', { uat: null, release: false, missing: { release: ['https://github.com/gate6/api/pull/11'] } }]]) });
+   137 +|     expect(r.actions.find(a => a.label === 'Ticket PM-2')?.text).toBe("Not merged into the Release Branch yet (missing: PR #11) — UAT couldn't be checked.");
+   138 +|     expect(actionGroup(r.actions.find(a => a.label === 'Ticket PM-2')!)).toBe('release');
+   139 +|   });
+   140 +| 
+   141 +|   it('PDF next steps match the cause: a missing branch is not "fix the PR links"', () => {
+   142 +|     const r = assembleReport(clean());
+   143 +|     const steps = nextSteps({ ...r, recommendation: 'NO-GO', actions: [
+   144 +|       { label: 'Ticket PM-1', text: "Promotion couldn't be fully checked (a branch is missing in the repo)." },
+   145 +|       { label: 'Ticket PM-2', text: "Code not fully checked on UAT — GitHub couldn't list its commits to look for reverts. Fetch again." },
+   146 +|     ] });
+   147 +|     expect(steps.some(x => x.startsWith('Fix the PR links'))).toBe(false);
+   148 +|     expect(steps.some(x => x.startsWith("Run the Release Checklist again — GitHub couldn't list"))).toBe(true);
+   149 +|   });
+   150 +| 
+   151 +|   it('every kind of promotion message is grouped — reverted, skipped, not merged, not checked', () => {
+   152 +|     for (const [text, group] of [
+   153 +|       ['Not on UAT yet (missing: PR #1).', 'uat'],
+   154 +|       ["Reverted on UAT (PR #1) — its code isn't on UAT any more.", 'uat'],
+   155 +|       ['Merged into the Release Branch but not on UAT — UAT was skipped.', 'uat'],
+   156 +|       ['In the Release Branch, but reverted on UAT (PR #1) — check whether it should still ship.', 'uat'],
+   157 +|       ['On UAT, not merged into the Release Branch yet.', 'release'],
+   158 +|       ['On UAT, but reverted on the Release Branch (PR #1) — check whether it should ship.', 'release'],
+   159 +|       ["Code not checked on UAT / the Release Branch — GitHub couldn't open PR #1.", 'not-checked'],
+   160 +|       ["Code not fully checked on UAT — GitHub couldn't list its commits to look for reverts. Fetch again.", 'not-checked'],
+   161 +|       ["Jira counts 2 PRs for it but didn't list them — fetch again.", 'no-pr'],
+   162 +|       ["Not merged into the Release Branch yet — UAT couldn't be checked.", 'release'],
+   163 +|     ] as const) expect(actionGroup({ label: 'Ticket PM-1', text }), text).toBe(group);
+   164 +|   });
+   165 +| 
+   166  |   it('lists tickets, then PRs, then the database', () => {
+   167  |     const r = assembleReport(input());
+   168  |     expect(r.recommendation).toBe('NO-GO');
+@@ -189,6 +276,13 @@ describe('finding the dedicated branches by name', () => {
+   276  |     expect(detectBranches(['preproduction', 'uat-env'])).toMatchObject({ uat: 'uat-env', preprod: 'preproduction' });
+   277  |     expect(detectBranches(['main', 'develop'])).toMatchObject({ uat: null, preprod: null });
+   278  |     expect(detectBranches(['production', 'prod'])).toMatchObject({ preprod: null }); // Prod is not Pre-Prod
+   279 +|     // A developer's ticket branch is never the UAT branch, even if it has "uat" in its name.
+   280 +|     expect(detectBranches(['main', 'PM-18169-uat', 'feature/PM-1-uat', 'pm-123-uat'])).toMatchObject({ uat: null });
+   281 +|     expect(detectBranches(['main', 'PM-18169-uat', 'uat'])).toMatchObject({ uat: 'uat' });
+   282 +|     expect(detectBranches(['main', 'uat-2'])).toMatchObject({ uat: 'uat-2' });
+   283 +|     for (const real of ['uat-sprint-12', 'uat/release-5', 'UAT-Phase-2', 'uat_env-2', 'UAT-SPRINT-12', 'uat/R2-1']) {
+   284 +|       expect(detectBranches(['main', real]).uat, real).toBe(real); // real UAT branches with numbers
+   285 +|     }
+   286  |   });
+   287  | 
+   288  |   it('the release branch: the one named after the Jira release, by name or date', () => {
+
+### File: lib/release-readiness.ts  (status: modified; +166/-28)
+@@ -55,10 +55,15 @@ const UAT_RE = /(^|[/_.-])uat([/_.-]|$)/i;
+    55  | const PREPROD_RE = /(^|[/_.-])pre[-_]?prod(uction)?([/_.-]|$)/i;
+    56  | const RELEASE_RE = /^releases?([/_.-]|$)/i;
+    57  | 
+    58 +| /** A developer's ticket branch ("PM-18169-uat", "feature/PM-1-uat-fix"): it starts with a Jira
+    59 +|  *  key (letters, a dash, a number), or has one right after a "/". "uat-sprint-12",
+    60 +|  *  "UAT-SPRINT-12", "uat/release-5" or "uat/R2-1" are environment branches, not tickets. */
+    61 +| const TICKET_BRANCH = /(^|\/)(?!(?:uat|pre|preprod|prod|env|release|releases)-)[a-z]{2,10}-\d+(?![0-9])/i;
+    62 +| 
+    63  | function pickBranch(names: string[], exact: string[], re: RegExp): string | null {
+    64  |   const byLower = new Map(names.map(n => [n.toLowerCase(), n]));
+    65  |   for (const e of exact) if (byLower.has(e)) return byLower.get(e)!;
+       -|   const matches = names.filter(n => re.test(n)).sort((a, b) => a.length - b.length || a.localeCompare(b));
+    66 +|   const matches = names.filter(n => re.test(n) && !TICKET_BRANCH.test(n)).sort((a, b) => a.length - b.length || a.localeCompare(b));
+    67  |   return matches[0] ?? null;
+    68  | }
+    69  | 
+@@ -133,9 +138,16 @@ export function detectBranches(names: string[], version?: { name: string; releas
+   138  |   return { uat, preprod, releaseMatch, releaseCandidates };
+   139  | }
+   140  | 
+       -| /** Where a ticket's changes are: true = on that branch, false = not yet, null = can't tell
+       -|  *  (no GitHub PR, or the branch doesn't exist). */
+       -| export type Presence = Record<Env, boolean | null>;
+   141 +| /** Where a ticket's changes are: true = on that branch (every one of its PRs), false = not yet,
+   142 +|  *  null = can't tell (no GitHub PR, or the branch doesn't exist). `missing`: per branch, the
+   143 +|  *  URLs of the ticket's PRs that aren't on it. */
+   144 +| export type Presence = Record<Env, boolean | null> & {
+   145 +|   missing?: Partial<Record<Env, string[]>>;
+   146 +|   /** Per branch, the URLs of the ticket's PRs that reached it but were reverted there since. */
+   147 +|   reverted?: Partial<Record<Env, string[]>>;
+   148 +|   /** Branches whose commits GitHub couldn't list, so reverts couldn't be looked for there. */
+   149 +|   revertsUnchecked?: Env[];
+   150 +| };
+   151  | 
+   152  | export interface TicketMention {
+   153  |   key: string;
+@@ -178,6 +190,9 @@ export interface DbVerification {
+   190  |   prs?: string[];
+   191  | }
+   192  | 
+   193 +| /** The action for PRs whose database changes couldn't be checked (kept when the database is ticked). */
+   194 +| const DB_NOT_CHECKED = 'Database check';
+   195 +| 
+   196  | /** One "Database <repo>" action per repo with database changes still to check. */
+   197  | function dbActions(changes: DbChange[], lastVerifiedBy?: string): ReportAction[] {
+   198  |   return [...new Set(changes.map(c => c.repo))].map(repo => ({
+@@ -187,6 +202,39 @@ function dbActions(changes: DbChange[], lastVerifiedBy?: string): ReportAction[]
+   202  |   }));
+   203  | }
+   204  | 
+   205 +| /** The action for a repo whose Release Branch PRs GitHub couldn't list. */
+   206 +| const UNTRACKED_NOT_CHECKED = 'Untracked PRs';
+   207 +| 
+   208 +| /** The kinds of action line, in the order the page shows them — for grouping on the page. */
+   209 +| export const ACTION_GROUPS = [
+   210 +|   { id: 'not-ready', title: 'Not Ready to Deploy', tone: 'red' },
+   211 +|   { id: 'no-pr', title: 'No PR, or Jira couldn\'t be read', tone: 'red' },
+   212 +|   { id: 'uat', title: 'Not on UAT', tone: 'red' },
+   213 +|   { id: 'release', title: 'Not in the Release Branch yet', tone: 'red' },
+   214 +|   { id: 'untracked', title: 'Untracked PRs', tone: 'red' },
+   215 +|   { id: 'not-checked', title: 'Code not checked', tone: 'amber' },
+   216 +|   { id: 'ai-review', title: 'AI Code Review missing', tone: 'amber' },
+   217 +|   { id: 'database', title: 'Database', tone: 'amber' },
+   218 +|   { id: 'branches', title: 'Branches not found', tone: 'amber' },
+   219 +|   { id: 'other', title: 'Other', tone: 'amber' },
+   220 +| ] as const;
+   221 +| export type ActionGroup = (typeof ACTION_GROUPS)[number]['id'];
+   222 +| 
+   223 +| /** Which group an action line belongs to (by the words this file writes for it). */
+   224 +| export function actionGroup(a: Pick<ReportAction, 'label' | 'text'>): ActionGroup {
+   225 +|   const t = a.text;
+   226 +|   if (t.startsWith('Not Ready to Deploy')) return 'not-ready';
+   227 +|   if (/^No PR|^PRs couldn't be checked in Jira|^Jira couldn't be fully read|^Jira counts \d+ PR/.test(t)) return 'no-pr';
+   228 +|   if (/^Not on UAT yet|^Merged into the Release Branch but not on UAT|^In the Release Branch, but reverted on UAT|^Reverted on UAT/.test(t)) return 'uat';
+   229 +|   if (/^On UAT, not merged into the Release Branch|^On UAT, but reverted on the Release Branch|^Not merged into the Release Branch yet/.test(t)) return 'release';
+   230 +|   if (t.startsWith('Merged into Release Branch without a ticket') || a.label === UNTRACKED_NOT_CHECKED) return 'untracked';
+   231 +|   if (/^Code not checked|^Code not fully checked|^Promotion couldn't be fully checked/.test(t)) return 'not-checked';
+   232 +|   if (t.startsWith('AI Code Review Summary missing')) return 'ai-review';
+   233 +|   if (a.label.startsWith('Database')) return 'database';
+   234 +|   if (a.label.startsWith('Repo ')) return 'branches';
+   235 +|   return 'other';
+   236 +| }
+   237 +| 
+   238  | export interface ReportAction {
+   239  |   /** "Ticket PM-123", "PR #456", "Database gate6/api"… */
+   240  |   label: string;
+@@ -207,8 +255,17 @@ export interface ReadinessReport {
+   255  |   merged: { done: number; total: number };
+   256  |   /** Per environment: tickets whose changes are there / tickets checked. */
+   257  |   promotion: Record<Env, { done: number; total: number }>;
+   258 +|   /** The release's PRs GitHub couldn't open (their code couldn't be checked). */
+   259 +|   prsNotOpened?: number;
+   260  |   untracked: UntrackedPR[];
+       -|   database: { status: 'none' | 'pending' | 'verified'; changes: DbChange[]; verifiedBy?: string; verifiedAt?: string };
+   261 +|   /** Repos where untracked PRs couldn't be looked for (no release branch found, or GitHub
+   262 +|    *  couldn't list its PRs) — "None" would be a guess there. */
+   263 +|   untrackedNotChecked?: string[];
+   264 +|   database: {
+   265 +|     status: 'none' | 'pending' | 'verified'; changes: DbChange[]; verifiedBy?: string; verifiedAt?: string;
+   266 +|     /** PRs whose files couldn't be read on GitHub — they may hold database changes. */
+   267 +|     notChecked?: string[];
+   268 +|   };
+   269  |   actions: ReportAction[];
+   270  |   recommendation: 'GO' | 'NO-GO';
+   271  |   notes: string[];
+@@ -216,9 +273,14 @@ export interface ReadinessReport {
+   273  | 
+   274  | const prNumberLabel = (pr: Pick<ReleasePR, 'number'>) => `PR #${pr.number}`;
+   275  | 
+   276 +| /** A PR GitHub was asked about and couldn't open (deleted, wrong link, no access). Not one on
+   277 +|  *  another Git host or past the cap (never sent to GitHub: `verified` unset), nor a closed one. */
+   278 +| export const couldntOpen = (pr: Pick<ReleasePR, 'verified' | 'state'>) => pr.verified === false && pr.state !== 'closed';
+   279 +| 
+   280  | /** Why a ticket has no PR — with the branch Jira shows for it, and what GitHub said. */
+   281  | function noPRText(t: ChecklistTicket): string {
+   282  |   const dev = t.devActivity;
+   283 +|   if (dev?.prsUnlisted) return `Jira counts ${dev.prsUnlisted} PR${dev.prsUnlisted === 1 ? '' : 's'} for it but didn't list ${dev.prsUnlisted === 1 ? 'it' : 'them'} — fetch again.`;
+   284  |   if (!dev?.branches.length) return 'No PR linked in Jira.';
+   285  |   const branches = `branch${dev.branches.length === 1 ? '' : 'es'} ${dev.branches.join(', ')}${dev.repos?.length ? ` in ${dev.repos.join(', ')}` : ''}`;
+   286  |   if (dev.prSearch === 'unreadable') return `No PR linked in Jira — it shows ${branches}, but GitHub couldn't be searched for a PR from it.`;
+@@ -236,7 +298,10 @@ export function assembleReport(input: {
+   298  |   /** PR URLs (lowercase) the AI code review has a review for. */
+   299  |   reviewed: Set<string>;
+   300  |   untracked: UntrackedPR[];
+   301 +|   untrackedNotChecked?: string[];
+   302  |   dbChanges: DbChange[];
+   303 +|   /** PR URLs whose files couldn't be read on GitHub (so their database changes are unknown). */
+   304 +|   dbNotChecked?: string[];
+   305  |   dbVerified: DbVerification | null;
+   306  |   notes?: string[];
+   307  |   now?: Date;
+@@ -247,7 +312,7 @@ export function assembleReport(input: {
+   312  |   const actions: ReportAction[] = [];
+   313  |   const ticketAction = (t: ChecklistTicket, text: string) => actions.push({ label: `Ticket ${t.key}`, url: t.url, text });
+   314  | 
+       -|   // Tickets: ready to deploy = QA passed or later.
+   315 +|   // Tickets: ready = Ready to Deploy (or Done, once released) — see STATUS_NAMES.
+   316  |   const ready = r.tickets.filter(t => t.statusGroup === 'ready');
+   317  |   for (const t of r.tickets) {
+   318  |     if (t.statusGroup !== 'ready') ticketAction(t, `Not Ready to Deploy (${t.status || 'no status'}).`);
+@@ -264,24 +329,59 @@ export function assembleReport(input: {
+   329  |     for (const p of prs.slice(0, 1)) actions.push({ label: prNumberLabel(p), url: p.url, text: `AI Code Review Summary missing (${t.key}).` });
+   330  |   }
+   331  | 
+       -|   // Promotion path: UAT → Release Branch, per ticket.
+   332 +|   // Promotion path: UAT → Release Branch, per ticket. The PRs that aren't there yet (or were
+   333 +|   // reverted there) are named.
+   334  |   const promotion = Object.fromEntries(ENVS.map(e => [e, { done: 0, total: 0 }])) as Record<Env, { done: number; total: number }>;
+   335  |   let mergedDone = 0;
+       -|   if (input.branches.length) {
+       -|     for (const t of r.tickets) {
+       -|       const p = input.presence.get(t.key);
+       -|       if (!p) continue; // no GitHub PR: reported above
+       -|       for (const e of ENVS) {
+       -|         if (p[e] === null) continue;
+       -|         promotion[e].total++;
+       -|         if (p[e]) promotion[e].done++;
+       -|       }
+       -|       if (p.release) mergedDone++;
+       -|       if (p.release && p.uat === false) ticketAction(t, 'Merged into the Release Branch but not on UAT — UAT was skipped.');
+       -|       else if (p.uat === false) ticketAction(t, 'Not on UAT yet.');
+       -|       else if (p.release === false) ticketAction(t, 'On UAT, not merged into the Release Branch yet.');
+       -|       else if (p.uat === null || p.release === null) ticketAction(t, "Promotion couldn't be fully checked (a branch is missing in the repo).");
+   336 +|   const SHOWN_PRS = 5;
+   337 +|   const prNames = (t: ChecklistTicket, urls: string[]) => {
+   338 +|     const manyRepos = new Set(prsOf(t).map(x => x.repo)).size > 1;
+   339 +|     const names = urls.map(u => prBy.get(u)).filter((x): x is ReleasePR => !!x)
+   340 +|       .map(x => `${manyRepos ? `${x.repo.split('/').pop()} ` : ''}${prNumberLabel(x)}`);
+   341 +|     return names.length > SHOWN_PRS ? `${names.slice(0, SHOWN_PRS).join(', ')} …and ${names.length - SHOWN_PRS} more` : names.join(', ');
+   342 +|   };
+   343 +|   const why = (t: ChecklistTicket, p: Presence, env: Env) => {
+   344 +|     const parts = [
+   345 +|       ...(p.missing?.[env]?.length ? [`missing: ${prNames(t, p.missing[env]!)}`] : []),
+   346 +|       ...(p.reverted?.[env]?.length ? [`reverted on ${ENV_LABEL[env]}: ${prNames(t, p.reverted[env]!)}`] : []),
+   347 +|     ];
+   348 +|     return parts.length ? ` (${parts.join('; ')})` : '';
+   349 +|   };
+   350 +|   for (const t of r.tickets) {
+   351 +|     // PRs GitHub couldn't open: their code can't be checked on any branch — said, never skipped.
+   352 +|     const unopened = prsOf(t).filter(couldntOpen);
+   353 +|     if (unopened.length) {
+   354 +|       ticketAction(t, `Code not checked on UAT / the Release Branch — GitHub couldn't open ${prNames(t, unopened.map(x => x.url))}.`);
+   355 +|     }
+   356 +|     if (!input.branches.length) continue;
+   357 +|     const seen = input.presence.get(t.key);
+   358 +|     if (!seen) continue; // no PR GitHub could open: reported above
+   359 +|     // With some PRs unopened, "all its code is on the branch" can't be said.
+   360 +|     const p: Presence = unopened.length
+   361 +|       ? { ...seen, uat: seen.uat === true ? null : seen.uat, release: seen.release === true ? null : seen.release }
+   362 +|       : seen;
+   363 +|     for (const e of ENVS) {
+   364 +|       if (p[e] === null) continue;
+   365 +|       promotion[e].total++;
+   366 +|       if (p[e]) promotion[e].done++;
+   367  |     }
+   368 +|     if (p.release) mergedDone++;
+   369 +|     // Only reverted (nothing missing): say so — merging it again isn't the fix.
+   370 +|     const onlyReverted = (env: Env) => !!p.reverted?.[env]?.length && !p.missing?.[env]?.length;
+   371 +|     if (p.release && p.uat === false && onlyReverted('uat')) {
+   372 +|       ticketAction(t, `In the Release Branch, but reverted on UAT (${prNames(t, p.reverted!.uat!)}) — check whether it should still ship.`);
+   373 +|     } else if (p.release && p.uat === false) ticketAction(t, `Merged into the Release Branch but not on UAT — UAT was skipped${why(t, p, 'uat')}.`);
+   374 +|     else if (p.uat === false && onlyReverted('uat')) ticketAction(t, `Reverted on UAT (${prNames(t, p.reverted!.uat!)}) — its code isn't on UAT any more.`);
+   375 +|     else if (p.uat === false) ticketAction(t, `Not on UAT yet${why(t, p, 'uat')}.`);
+   376 +|     else if (p.release === false && p.uat !== true) {
+   377 +|       // UAT couldn't be checked (no branch, PRs unopened, reverts unknown): don't claim "On UAT".
+   378 +|       ticketAction(t, `Not merged into the Release Branch yet${why(t, p, 'release')} — UAT couldn't be checked.`);
+   379 +|     } else if (p.release === false && onlyReverted('release')) {
+   380 +|       ticketAction(t, `On UAT, but reverted on the Release Branch (${prNames(t, p.reverted!.release!)}) — check whether it should ship.`);
+   381 +|     } else if (p.release === false) ticketAction(t, `On UAT, not merged into the Release Branch yet${why(t, p, 'release')}.`);
+   382 +|     else if (p.revertsUnchecked?.some(e => p[e] === null)) {
+   383 +|       ticketAction(t, `Code not fully checked on ${p.revertsUnchecked.filter(e => p[e] === null).map(e => ENV_LABEL[e]).join(' / ')} — GitHub couldn't list its commits to look for reverts. Fetch again.`);
+   384 +|     } else if ((p.uat === null || p.release === null) && !unopened.length) ticketAction(t, "Promotion couldn't be fully checked (a branch is missing in the repo).");
+   385  |   }
+   386  | 
+   387  |   // Untracked PRs: in the Release Branch, but no ticket of this release links them.
+@@ -294,12 +394,31 @@ export function assembleReport(input: {
+   394  |     actions.push({ label: `PR #${u.number}`, url: u.url, text: `Merged into Release Branch without a ticket in the Release Tracker — mentioned in: ${where}.` });
+   395  |   }
+   396  | 
+   397 +|   // A repo whose Release Branch was found but whose PRs GitHub couldn't list: untracked PRs
+   398 +|   // weren't looked for there — not a GO. (No release branch: its own "Repo" action below.)
+   399 +|   for (const repo of input.untrackedNotChecked ?? []) {
+   400 +|     const b = input.branches.find(x => x.repo === repo);
+   401 +|     if (b?.release) {
+   402 +|       actions.push({ label: UNTRACKED_NOT_CHECKED, text: `Couldn't check ${repo} for untracked PRs — GitHub couldn't list the Release Branch's PRs. Fetch again.` });
+   403 +|     }
+   404 +|   }
+   405 +| 
+   406  |   // Database: PRs that change it need a Pre-Prod verification. A sign-off covers only the
+   407  |   // changes that were checked — one added, or pushed to, since then is pending again.
+   408  |   const checked = new Set(input.dbVerified?.prs ?? []);
+   409  |   const unverified = input.dbChanges.filter(c => !checked.has(dbChangeId(c)));
+   410  |   const dbStatus = input.dbChanges.length === 0 ? 'none' : input.dbVerified && !unverified.length ? 'verified' : 'pending';
+   411  |   if (dbStatus === 'pending') actions.push(...dbActions(unverified, input.dbVerified?.by));
+   412 +|   // PRs GitHub couldn't open: their database changes are unknown — never "No database changes".
+   413 +|   const dbNotChecked = input.dbNotChecked ?? [];
+   414 +|   if (dbNotChecked.length) {
+   415 +|     const label = (url: string) => { const m = url.match(/github\.com\/[^/]+\/([^/]+)\/pull\/(\d+)/); return m ? `${m[1]} #${m[2]}` : url; };
+   416 +|     const n = dbNotChecked.length;
+   417 +|     actions.push({
+   418 +|       label: DB_NOT_CHECKED,
+   419 +|       text: `${n} PR${n === 1 ? '' : 's'} couldn't be checked for database changes — GitHub couldn't open ${n === 1 ? 'it' : 'them'} (${dbNotChecked.slice(0, 5).map(label).join(', ')}${n > 5 ? ` …and ${n - 5} more` : ''}).`,
+   420 +|     });
+   421 +|   }
+   422  | 
+   423  |   // A repo whose dedicated branch couldn't be found: the promotion path can't be checked there.
+   424  |   const releaseNames = r.versions.map(v => v.name).join(', ');
+@@ -334,10 +453,13 @@ export function assembleReport(input: {
+   453  |     aiReview: { done: aiDone, total: r.tickets.length },
+   454  |     merged: { done: mergedDone, total: r.tickets.length },
+   455  |     promotion,
+   456 +|     ...(r.prs.some(couldntOpen) ? { prsNotOpened: r.prs.filter(couldntOpen).length } : {}),
+   457  |     untracked: input.untracked,
+   458 +|     ...(input.untrackedNotChecked?.length ? { untrackedNotChecked: input.untrackedNotChecked } : {}),
+   459  |     database: {
+   460  |       status: dbStatus, changes: input.dbChanges,
+   461  |       ...(dbStatus === 'verified' && input.dbVerified ? { verifiedBy: input.dbVerified.by, verifiedAt: input.dbVerified.at } : {}),
+   462 +|       ...(dbNotChecked.length ? { notChecked: dbNotChecked } : {}),
+   463  |     },
+   464  |     actions,
+   465  |     // Every mandatory check must pass — and be verifiable — for a GO.
+@@ -353,14 +475,29 @@ export const dateLabel = (date: string | null) =>
+   475  | 
+   476  | const ratio = (x: { done: number; total: number }) => `${x.done}/${x.total}`;
+   477  | 
+   478 +| /** Whether any ticket could be compared with the Release Branch — else "Not checked". */
+   479 +| export const releaseBranchChecked = (r: Pick<ReadinessReport, 'promotion' | 'tickets'>) => r.promotion.release.total > 0 || r.tickets.total === 0;
+   480 +| 
+   481  | export function databaseLine(r: ReadinessReport): string {
+       -|   if (r.database.status === 'none') return 'No database changes';
+       -|   if (r.database.status === 'verified') return `Verified on Pre-Prod${r.database.verifiedBy ? ` by ${r.database.verifiedBy}` : ''}`;
+       -|   return 'Pending verification';
+   482 +|   const n = r.database.notChecked?.length ?? 0;
+   483 +|   const missed = n ? `${n} PR${n === 1 ? '' : 's'} not checked (GitHub couldn't open ${n === 1 ? 'it' : 'them'})` : '';
+   484 +|   if (r.database.status === 'none') return missed ? `No database changes found · ${missed}` : 'No database changes';
+   485 +|   const line = r.database.status === 'verified' ? `Verified on Pre-Prod${r.database.verifiedBy ? ` by ${r.database.verifiedBy}` : ''}` : 'Pending verification';
+   486 +|   return missed ? `${line} · ${missed}` : line;
+   487 +| }
+   488 +| 
+   489 +| /** "2 detected", "None", or — when some repos couldn't be searched — says so, never "None". */
+   490 +| export function untrackedLine(r: ReadinessReport): string {
+   491 +|   const notChecked = r.untrackedNotChecked ?? [];
+   492 +|   const missed = notChecked.length
+   493 +|     ? `not checked in ${notChecked.length} repo${notChecked.length === 1 ? '' : 's'} (${notChecked.map(x => x.split('/').pop()).join(', ')})`
+   494 +|     : '';
+   495 +|   if (r.untracked.length) return `${r.untracked.length} detected${missed ? ` · ${missed}` : ''}`;
+   496 +|   return missed ? `None found · ${missed}` : 'None';
+   497  | }
+   498  | 
+   499  | export function promotionLine(r: ReadinessReport): string {
+       -|   if (!r.branches.length) return 'Not checked (no GitHub PR)';
+   500 +|   if (!r.branches.length) return r.prsNotOpened ? "Not checked — GitHub couldn't open the PRs" : 'Not checked (no GitHub PR)';
+   501  |   return ENVS.map(e => `${ENV_LABEL[e]} ${ratio(r.promotion[e])}`).join(' → ');
+   502  | }
+   503  | 
+@@ -375,12 +512,12 @@ export function reportRows(r: ReadinessReport): { label: string; value: string }
+   512  |   return [
+   513  |     { label: 'Release tickets', value: `${r.tickets.total} total · ${r.tickets.ready} Ready to Deploy` },
+   514  |     { label: 'AI Code Review Summary', value: `${ratio(r.aiReview)} available` },
+       -|     { label: `PRs merged into Release Branch${branch}`, value: `${ratio(r.merged)} merged` },
+   515 +|     { label: `PRs merged into Release Branch${branch}`, value: releaseBranchChecked(r) ? `${ratio(r.merged)} merged` : 'Not checked' },
+   516  |     { label: 'Promotion path', value: promotionLine(r) },
+   517  |     ...(r.branches.length
+   518  |       ? [{ label: 'Branches checked', value: r.branches.map(b => `${b.repo}: ${b.uat ?? '(no UAT)'} → ${b.release ?? '(no release branch)'}`).join('; ') }]
+   519  |       : []),
+       -|     { label: 'Untracked PRs', value: r.untracked.length ? `${r.untracked.length} detected` : 'None' },
+   520 +|     { label: 'Untracked PRs', value: untrackedLine(r) },
+   521  |     { label: 'Database readiness', value: databaseLine(r) },
+   522  |   ];
+   523  | }
+@@ -418,7 +555,7 @@ export function reportSlackText(r: ReadinessReport, heading?: string): string {
+   555  |  *  covers every database change in this report (the page sends them all when it's ticked). */
+   556  | export function withDbVerification(r: ReadinessReport, verified: DbVerification | null): ReadinessReport {
+   557  |   if (r.database.status === 'none') return r;
+       -|   const others = r.actions.filter(a => !a.label.startsWith('Database '));
+   558 +|   const others = r.actions.filter(a => !a.label.startsWith('Database ') || a.label === DB_NOT_CHECKED);
+   559  |   const pending = verified ? [] : dbActions(r.database.changes);
+   560  |   const actions = [...others.filter(a => !a.label.startsWith('Repo ')), ...pending, ...others.filter(a => a.label.startsWith('Repo '))];
+   561  |   return {
+@@ -427,6 +564,7 @@ export function withDbVerification(r: ReadinessReport, verified: DbVerification
+   564  |       status: verified ? 'verified' : 'pending',
+   565  |       changes: r.database.changes,
+   566  |       ...(verified ? { verifiedBy: verified.by, verifiedAt: verified.at } : {}),
+   567 +|       ...(r.database.notChecked?.length ? { notChecked: r.database.notChecked } : {}),
+   568  |     },
+   569  |     actions,
+   570  |     recommendation: actions.length === 0 && r.tickets.total > 0 ? 'GO' : 'NO-GO',
+
+### File: lib/release-summary.test.ts  (status: modified; +43/-3)
+@@ -52,6 +52,7 @@ import { fetchReleaseVersions, readTracker, runReleaseChecklist } from './releas
+    52  | import { buildChecklist, type ReleaseTicket } from './release-checklist';
+    53  | import {
+    54  |   indiaClock, indiaWeek, lastSlot, dueSlot, nextSlotLabel, readiness, buildSummaryMessage, projectSection,
+    55 +|   splitIntoSections, SECTION_LIMIT,
+    56  | } from './release-summary';
+    57  | import {
+    58  |   getReleaseSummarySettings, saveReleaseSummarySettings, runScheduledReleaseSummary, buildReleaseSummary, postReleaseSummary,
+@@ -98,7 +99,7 @@ const pr = (n: number, tickets: string[]) => ({
+    99  | 
+   100  | const notReady = buildChecklist({
+   101  |   project: 'PM', versions: [R1],
+       -|   tickets: [ticket('PM-1', 'QA Passed'), ticket('PM-2', 'To Do', 'Export <CSV> & PDF'), ticket('PM-3', 'Ready to Test')],
+   102 +|   tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'To Do', 'Export <CSV> & PDF'), ticket('PM-3', 'Ready to Test')],
+   103  |   prs: [pr(1, ['PM-1']), pr(3, ['PM-3', 'PM-99'])],
+   104  | });
+   105  | const ready = buildChecklist({ project: 'GAI', versions: [{ ...R1, id: '9', name: 'GAI 1.4' }], tickets: [ticket('GAI-5', 'Done')], prs: [pr(5, ['GAI-5'])] });
+@@ -118,13 +119,13 @@ describe('the message', () => {
+   119  |     expect(text).toContain('<https://gatesix.atlassian.net/browse/PM-2|PM-2> Export &lt;CSV&gt; &amp; PDF'); // escaped for Slack
+   120  |     expect(text).toContain('— _To Do_');
+   121  |     expect(text).toContain('• Still in testing (1): PM-3');
+       -|     expect(text).toContain(':information_source: 1 PR also mentions tickets outside this release.');
+   122 +|     expect(text).toContain(':information_source: 1 release PR also names tickets that aren\'t in this release (for information).');
+   123  |   });
+   124  | 
+   125  |   it('a ticket still in development with no PR is listed for information and doesn\'t make the release "not ready"', () => {
+   126  |     const r = buildChecklist({
+   127  |       project: 'PM', versions: [R1],
+       -|       tickets: [ticket('PM-1', 'QA Passed'), ticket('PM-2', 'In Progress')],
+   128 +|       tickets: [ticket('PM-1', 'Ready to Deploy'), ticket('PM-2', 'In Progress')],
+   129  |       prs: [pr(1, ['PM-1'])],
+   130  |     });
+   131  |     expect(readiness(r)).toBe('ready');
+@@ -161,6 +162,45 @@ describe('the message', () => {
+   162  |     const m = buildSummaryMessage({ projects: [{ project: 'PM', result: empty }], week: { start: '2026-10-26', end: '2026-11-01' }, jiraBaseUrl: 'https://j' });
+   163  |     expect(m.text).toBe('Release Checklist Summary — week of Mon 26 Oct to Sun 1 Nov — PM: no tickets yet');
+   164  |   });
+   165 +| 
+   166 +|   // A long project (many actions, each a link) is longer than one Slack section (3,000 characters).
+   167 +|   const longSection = [
+   168 +|     '*PM*', 'Release: 2026.10.05.01', '', '*Action required*',
+   169 +|     ...Array.from({ length: 60 }, (_, i) => `• <https://github.com/gate6/poolbrain-api/pull/${6000 + i}|PR #${6000 + i}>: AI Code Review Summary missing (PM-${20000 + i}).`),
+   170 +|     '', '*Recommendation:* :red_circle: NO-GO until mandatory release checks are resolved and readiness is reassessed.',
+   171 +|   ].join('\n');
+   172 +| 
+   173 +|   it('a long project is split into several sections between lines — no link cut in half, the verdict kept', () => {
+   174 +|     expect(longSection.length).toBeGreaterThan(SECTION_LIMIT);
+   175 +|     const parts = splitIntoSections(longSection, 10);
+   176 +|     expect(parts.length).toBeGreaterThan(1);
+   177 +|     for (const part of parts) expect(part.length).toBeLessThanOrEqual(SECTION_LIMIT);
+   178 +|     expect(parts.join('\n')).toBe(longSection.replace(/\n\n\*Recommendation/, '\n\n*Recommendation')); // every line, in order
+   179 +|     const lines = parts.flatMap(p => p.split('\n'));
+   180 +|     for (const line of lines.filter(l => l.includes('<https'))) expect(line).toMatch(/^• <https:[^>]+\|PR #\d+>: /); // whole links only
+   181 +|     expect(parts.at(-1)!.split('\n').at(-1)).toContain('NO-GO');
+   182 +|   });
+   183 +| 
+   184 +|   it('too long even for the blocks Slack allows: lines are left out, said so, and the verdict is still the last line', () => {
+   185 +|     const parts = splitIntoSections(longSection, 1);
+   186 +|     expect(parts).toHaveLength(1);
+   187 +|     expect(parts[0].length).toBeLessThanOrEqual(SECTION_LIMIT);
+   188 +|     expect(parts[0]).toMatch(/…and \d+ more lines — see the Release Checklist\n\*Recommendation:\* :red_circle: NO-GO/);
+   189 +|     expect(parts[0]).not.toMatch(/<https[^>]*$/m); // no cut link
+   190 +|   });
+   191 +| 
+   192 +|   it('a whole message stays within Slack\'s 50 blocks, however many long projects it has', () => {
+   193 +|     const many = Array.from({ length: 6 }, (_, i) => ({ project: `P${i}`, result: null, error: 'x' }));
+   194 +|     const m = buildSummaryMessage({ projects: many, week: { start: '2026-10-26', end: '2026-11-01' }, jiraBaseUrl: 'https://j' });
+   195 +|     expect(m.blocks.length).toBeLessThanOrEqual(50);
+   196 +|     for (const n of [24, 25, 30, 48, 60]) {
+   197 +|       const lots = Array.from({ length: n }, (_, i) => ({ project: `P${i}`, result: null, error: 'x' }));
+   198 +|       const msg = buildSummaryMessage({ projects: lots, week: { start: '2026-10-26', end: '2026-11-01' }, jiraBaseUrl: 'https://j' });
+   199 +|       expect(msg.blocks.length, `${n} projects`).toBeLessThanOrEqual(50);
+   200 +|     }
+   201 +|     const parts = splitIntoSections(longSection, 7); // 6 projects get 7 blocks each
+   202 +|     expect(parts.length).toBeLessThanOrEqual(7);
+   203 +|   });
+   204  | });
+   205  | 
+   206  | describe('settings and the scheduled post', () => {
+
+</untrusted-data boundary="4029a4273b5345b1">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

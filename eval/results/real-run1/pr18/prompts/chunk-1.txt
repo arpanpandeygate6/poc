@@ -1,0 +1,94 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - lib/release-summary.test.ts
+  - lib/release-summary.ts
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="6db13cba33bf4a7d">
+Title: Release summary: a release with no tickets says so instead of a green…
+
+(no description)
+</untrusted-data boundary="6db13cba33bf4a7d">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="6db13cba33bf4a7d">
+### File: lib/release-summary.test.ts  (status: modified; +12/-0)
+@@ -136,6 +136,18 @@ describe('the message', () => {
+   136  |     expect(JSON.stringify(m.blocks)).toContain('Fridays, 6:00 PM IST');
+   137  |     expect(JSON.stringify(m.blocks)).toContain('<https://codeaudit.gate6.ai/?tab=releases|Release Checklist>');
+   138  |   });
+   139 +| 
+   140 +|   it('a release with no tickets says so — never a green "Ready"', () => {
+   141 +|     const empty = buildChecklist({ project: 'PM', versions: [R1], tickets: [], prs: [] });
+   142 +|     expect(readiness(empty)).toBe('empty');
+   143 +|     const text = projectSection({ project: 'PM', result: empty }, 'https://gatesix.atlassian.net');
+   144 +|     expect(text).toContain(':white_circle: *No tickets yet*');
+   145 +|     expect(text).toContain('no tickets in Jira yet');
+   146 +|     expect(text).not.toContain('Ready');
+   147 +|     expect(text).not.toContain(':white_check_mark:');
+   148 +|     const m = buildSummaryMessage({ projects: [{ project: 'PM', result: empty }], week: { start: '2026-10-26', end: '2026-11-01' }, jiraBaseUrl: 'https://j' });
+   149 +|     expect(m.text).toBe('Release readiness — week of Mon 26 Oct to Sun 1 Nov — PM: no tickets yet');
+   150 +|   });
+   151  | });
+   152  | 
+   153  | describe('settings and the scheduled post', () => {
+
+### File: lib/release-summary.ts  (status: modified; +14/-3)
+@@ -60,7 +60,7 @@ export const inWeek = (date: string | null, week: { start: string; end: string }
+    60  | 
+    61  | // ─── The message ─────────────────────────────────────────────────────────────
+    62  | 
+       -| export type Readiness = 'ready' | 'at-risk' | 'not-ready';
+    63 +| export type Readiness = 'ready' | 'at-risk' | 'not-ready' | 'empty';
+    64  | 
+    65  | export interface ProjectSummary {
+    66  |   project: string;
+@@ -71,8 +71,10 @@ export interface ProjectSummary {
+    71  | }
+    72  | 
+    73  | /** Not ready: problems (no PR in Jira, unexpected status). At risk: no problems, but tickets
+       -|  *  still in testing or anything that couldn't be confirmed. Ready: everything clear. */
+    74 +|  *  still in testing or anything that couldn't be confirmed. Ready: everything clear.
+    75 +|  *  Empty: the release has no tickets yet — nothing was checked, so it isn't "ready". */
+    76  | export function readiness(r: ChecklistResult): Readiness {
+    77 +|   if (r.counts.tickets === 0) return 'empty';
+    78  |   if (r.problemCount > 0) return 'not-ready';
+    79  |   if (r.inTesting.length || r.unchecked.length || r.unverifiedPRs.length || r.suspectLinks.length) return 'at-risk';
+    80  |   return 'ready';
+@@ -82,6 +84,12 @@ const READINESS_LABEL: Record<Readiness, string> = {
+    84  |   ready: ':large_green_circle: *Ready*',
+    85  |   'at-risk': ':large_yellow_circle: *At risk*',
+    86  |   'not-ready': ':red_circle: *Not ready*',
+    87 +|   empty: ':white_circle: *No tickets yet*',
+    88 +| };
+    89 +| 
+    90 +| /** The same, in the message's plain-text fallback ("PM: not ready"). */
+    91 +| const READINESS_TEXT: Record<Readiness, string> = {
+    92 +|   ready: 'ready', 'at-risk': 'at risk', 'not-ready': 'not ready', empty: 'no tickets yet',
+    93  | };
+    94  | 
+    95  | /** Slack's mrkdwn needs &, < and > escaped in plain text. */
+@@ -115,6 +123,9 @@ export function projectSection(p: ProjectSummary, jiraBaseUrl: string): string {
+   123  |   const releases = r.versions
+   124  |     .map(v => `<${jiraBaseUrl}/projects/${encodeURIComponent(r.project)}/versions/${v.id}|${esc(v.name)}> (${dayLabel(v.releaseDate)})`)
+   125  |     .join(', ');
+   126 +|   if (readiness(r) === 'empty') {
+   127 +|     return `*${esc(r.project)}* · ${releases} — ${READINESS_LABEL.empty}\nThis release has no tickets in Jira yet, so there is nothing to check.`;
+   128 +|   }
+   129  |   const c = r.counts;
+   130  |   const lines = [
+   131  |     `*${esc(r.project)}* · ${releases} — ${READINESS_LABEL[readiness(r)]}`,
+@@ -173,7 +184,7 @@ export function buildSummaryMessage(input: {
+   184  |   const overall = input.projects.map(p => {
+   185  |     if (p.error) return `${p.project}: couldn't be checked`;
+   186  |     if (!p.result) return `${p.project}: no release this week`;
+       -|     return `${p.project}: ${readiness(p.result).replace('-', ' ')}`;
+   187 +|     return `${p.project}: ${READINESS_TEXT[readiness(p.result)]}`;
+   188  |   }).join(' · ');
+   189  |   return { text: `${title} — ${overall}`, blocks };
+   190  | }
+
+</untrusted-data boundary="6db13cba33bf4a7d">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

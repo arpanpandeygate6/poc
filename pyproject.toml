@@ -1,0 +1,15 @@
+[project]
+name = "prreview"
+version = "0.1.0"
+description = "POC (GAI-510): automated, read-only PR code review using headless Claude Code"
+requires-python = ">=3.10"
+dependencies = ["jsonschema>=4.20"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+prreview = "prreview.cli:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

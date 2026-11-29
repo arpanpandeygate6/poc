@@ -1,0 +1,105 @@
+{
+  "schema_version": "1.0",
+  "run_id": "8b0729f4bfa14425bdfaa36af8480380",
+  "started_at": "2026-11-29T12:46:03+00:00",
+  "finished_at": "2026-11-29T12:46:21+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release Checklist: judge UAT / Release Branch by PRs merged into each\u2026",
+    "base_ref": "c7363c1f3e40a98d2ce409e706cc799cba31f46a^1",
+    "head_ref": "c7363c1f3e40a98d2ce409e706cc799cba31f46a^2",
+    "base_sha": "69fe49df89e32f77a21c73ac734d38a8726536c8",
+    "head_sha": "b77331e4039b9622c85d4aa3f4e9d0d57f37c9ed",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 17652,
+    "cost_usd": 0.069212,
+    "tokens": {
+      "input": 2,
+      "output": 1345,
+      "cache_read": 4542,
+      "cache_creation": 13826,
+      "estimated_prompt": 9820
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 11
+    }
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "The PR changes how a ticket is judged \"on UAT\" or \"in the Release Branch\". The new rule is that a PR of the ticket was merged into that branch. A newer change on the environment below (merged more than 6 hours later) that never came up is reported as missing. Open or draft PRs into the branch also count as missing. Reverts are now evaluated only on the PRs into the branch. The wording of the action messages changed to match, with new tests for these cases. The logic looks coherent, and I found only a minor edge case.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "lib/release-readiness.ts",
+      "line_start": 385,
+      "line_end": 391,
+      "title": "Release-but-not-UAT with reverted + missing UAT PRs now falls to \"Not on UAT yet\" instead of the skipped/reverted message",
+      "rationale": "When the ticket is in the Release Branch, UAT is false, and UAT has both reverted and missing entries (but no absent repos), the new condition skips the \"UAT was skipped\" branch. The onlyReverted branch doesn't match either, so the action says \"Not on UAT yet\" even though the ticket is already in the Release Branch. This is a behavior change from before and it is untested.",
+      "recommendation": "Add a test for release=true with uat=false and reverted plus missing. Decide on the intended message, and mention that the ticket is already in the Release Branch.",
+      "confidence": "low",
+      "evidence": "} else if (p.release && p.uat === false && (p.absent?.uat?.length || !p.missing?.uat?.length)) {",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "lib/release-readiness-data.test.ts",
+        "status": "modified",
+        "additions": 62,
+        "deletions": 12
+      },
+      {
+        "path": "lib/release-readiness-data.ts",
+        "status": "modified",
+        "additions": 67,
+        "deletions": 37
+      },
+      {
+        "path": "lib/release-readiness.test.ts",
+        "status": "modified",
+        "additions": 16,
+        "deletions": 2
+      },
+      {
+        "path": "lib/release-readiness.ts",
+        "status": "modified",
+        "additions": 20,
+        "deletions": 4
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "low": 1
+    },
+    "actionable": 0,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

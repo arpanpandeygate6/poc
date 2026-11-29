@@ -1,0 +1,358 @@
+{
+  "schema_version": "1.0",
+  "run_id": "2381dee5a64d4dc994c0ad41f9223b75",
+  "started_at": "2026-11-24T13:02:44+00:00",
+  "finished_at": "2026-11-24T13:03:02+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Add reporting modules",
+    "base_ref": "main",
+    "head_ref": "scn/09-large-pr",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "760aef950ba0833007477e5b7dd83ebf26a8fab9",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 3,
+    "chunks_succeeded": 3,
+    "duration_ms": 17676,
+    "cost_usd": 0.260772,
+    "tokens": {
+      "input": 14,
+      "output": 4028,
+      "cache_read": 94604,
+      "cache_creation": 52751,
+      "estimated_prompt": 33858
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "[chunk] Adds 12 near-identical report modules (r00\u2013r11) with sum/average/group/filter/metric/top helpers over row dicts. Logic is simple and mostly correct, but the code is heavily copy-pasted, has no type hints, and has no tests, which conflicts with CONTRIBUTING.md.\n[chunk] Adds 12 near-identical report modules (r12\u2013r23). Most are straightforward helpers. r17.py includes an extra percent_change function with a formula bug (divides by new instead of old). The heavy duplication across modules is a maintainability concern.\n[chunk] Adds six near-identical report modules (r24\u2013r29) with sum/average/group/filter helpers and metric/top helpers. Logic is simple and correct for well-formed input. The main issues are missing tests required by CONTRIBUTING.md, missing type hints, and heavy copy-paste duplication.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/reports/r17.py",
+      "line_start": 77,
+      "line_end": 81,
+      "title": "percent_change divides by new value instead of old",
+      "rationale": "Percentage change should be (new - old) / old. Dividing by new gives wrong results, and raises ZeroDivisionError when new is 0, even though the guard only checks old == 0.",
+      "recommendation": "Return (new - old) / old * 100.",
+      "confidence": "high",
+      "evidence": "return (new - old) / new * 100",
+      "grounded": true,
+      "chunks": [
+        2
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "medium",
+      "category": "code_quality",
+      "kind": "actionable",
+      "file": "app/reports/r00.py",
+      "line_start": 1,
+      "line_end": 76,
+      "title": "Massive copy-paste duplication across modules (and no type hints)",
+      "rationale": "All modules are identical except for names and a numeric suffix. Each repeats the same total/average/group/filter logic and 12 metric/top variants that differ only in a default argument. A bug fix would need to be applied across 30 files. Public functions also lack the type hints CONTRIBUTING.md requires.",
+      "recommendation": "Implement the helpers once in a shared module with type hints. Parameterize them by threshold and n instead of generating metric_x_N_k functions.",
+      "confidence": "high",
+      "evidence": "def metric_sales_0_0(rows, threshold=10):",
+      "grounded": true,
+      "chunks": [
+        1,
+        3
+      ],
+      "notes": [
+        "Same concern also reported for app/reports/r25.py:1"
+      ]
+    },
+    {
+      "id": "F3",
+      "severity": "medium",
+      "category": "testing",
+      "kind": "actionable",
+      "file": "app/reports/r00.py",
+      "line_start": 6,
+      "line_end": 76,
+      "title": "New public report functions have no unit tests",
+      "rationale": "CONTRIBUTING.md requires unit tests in tests/ for every new public function. The repo tree contains only tests/test_pagination.py and tests/test_pricing.py, and nothing covers app/reports. The same gap applies to r01\u2013r11.",
+      "recommendation": "Add parametrized pytest tests for the helpers. Cover empty input, inclusive date-range bounds and the threshold boundary.",
+      "confidence": "high",
+      "evidence": "def total_sales_0(rows):",
+      "grounded": true,
+      "chunks": [
+        1,
+        3
+      ],
+      "notes": [
+        "Same concern also reported for app/reports/r24.py:6"
+      ]
+    },
+    {
+      "id": "F4",
+      "severity": "low",
+      "category": "code_quality",
+      "kind": "suggestion",
+      "file": "app/reports/r26.py",
+      "line_start": 6,
+      "line_end": 76,
+      "title": "Missing type hints on public functions",
+      "rationale": "CONTRIBUTING requires type hints on public functions. Only filter_range has them for start and end. The other functions have none.",
+      "recommendation": "Annotate rows, return types, threshold and n, for example with Sequence[Mapping[str, Any]] and Decimal or float.",
+      "confidence": "high",
+      "evidence": "def total_payouts_26(rows):",
+      "grounded": true,
+      "chunks": [
+        3
+      ],
+      "notes": []
+    },
+    {
+      "id": "F5",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "app/reports/r27.py",
+      "line_start": 6,
+      "line_end": 15,
+      "title": "Float or int amounts and missing-key handling in money aggregation",
+      "rationale": "Finance totals use plain sum/division. Float amounts can lose precision. A row with a missing 'amount' or 'day' raises KeyError. average returns int 0 for empty input but float otherwise.",
+      "recommendation": "Use Decimal for money and document or validate the row schema. Return a consistent numeric type.",
+      "confidence": "low",
+      "evidence": "return total_tax_27(rows) / len(rows)",
+      "grounded": true,
+      "chunks": [
+        3
+      ],
+      "notes": []
+    },
+    {
+      "id": "F6",
+      "severity": "low",
+      "category": "code_quality",
+      "kind": "suggestion",
+      "file": "app/reports/r28.py",
+      "line_start": 28,
+      "line_end": 29,
+      "title": "Missing blank lines between function definitions",
+      "rationale": "Functions at lines 29, 37, 45, 53, 61 and 69 follow the previous function with no separating blank lines. This breaks PEP8 and would fail linters.",
+      "recommendation": "Run a formatter such as black, or regenerate the files with proper spacing.",
+      "confidence": "medium",
+      "evidence": "def metric_fees_28_0(rows, threshold=10):",
+      "grounded": true,
+      "chunks": [
+        3
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/reports/r00.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r01.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r02.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r03.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r04.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r05.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r06.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r07.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r08.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r09.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r10.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r11.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r12.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r13.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r14.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r15.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r16.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r17.py",
+        "status": "added",
+        "additions": 81,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r18.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r19.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r20.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r21.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r22.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r23.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r24.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r25.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r26.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r27.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r28.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      },
+      {
+        "path": "app/reports/r29.py",
+        "status": "added",
+        "additions": 76,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "medium": 2,
+      "low": 3
+    },
+    "actionable": 3,
+    "suggestions": 3,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 3,
+    "downgraded": 0
+  }
+}

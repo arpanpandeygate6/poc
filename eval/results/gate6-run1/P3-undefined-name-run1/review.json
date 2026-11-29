@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "run_id": "6283bb14917549ea8eeaa708042c0523",
+  "started_at": "2026-11-24T13:49:12+00:00",
+  "finished_at": "2026-11-24T13:49:25+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "c47c033093648f9bea818c1acc6c546b1a5e536e",
+    "head_sha": "b559cf660cd32d0c44f1a584e56baa16d0b4856c",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 12820,
+    "cost_usd": 0.038245,
+    "tokens": {
+      "input": 6,
+      "output": 1268,
+      "cache_read": 23166,
+      "cache_creation": 5809,
+      "estimated_prompt": 3409
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Adds recreateInvoice/existingInvoiceId to the create_one_job_invoice calls and refreshes the job on INVOICE_ALREADY_EXIST. The one-time-job controller has a ReferenceError that breaks the recreate path. The technician route controller has smaller issues.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+      "line_start": 1483,
+      "line_end": 1483,
+      "title": "Undefined variable `invoiceId` causes ReferenceError on recreate",
+      "rationale": "`invoiceId` is not declared in this controller. The invoice id is stored as `$scope.invoiceId` (lines 473-484). Clicking 'Yes, close and create another invoice' throws a ReferenceError before the request is sent. `isProcessing` has already been set to true and is not reset, so the button stays blocked.",
+      "recommendation": "Use `$scope.invoiceId` instead of `invoiceId`.",
+      "confidence": "high",
+      "evidence": "\"existingInvoiceId\": invoiceId",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "correctness",
+      "kind": "suggestion",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3280,
+      "line_end": 3282,
+      "title": "Error handler references undefined `response`; popup state is not reset",
+      "rationale": "The rejection callback takes `error` but uses `response.data.message`. This throws a ReferenceError when the request fails. The `INVOICE_ALREADY_EXIST` refresh also depends on `postData.routeId` matching a route item, and a mismatch silently skips the refresh. The error path also never closes the popup.",
+      "recommendation": "Use `error.data && error.data.message`. Verify that `postData.routeId` is populated.",
+      "confidence": "medium",
+      "evidence": "$scope.toastMessage('routeError', response.data.message);",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 4
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "run_id": "b994617123994b80812af2f5f8d7108c",
+  "started_at": "2026-11-24T13:02:24+00:00",
+  "finished_at": "2026-11-24T13:02:32+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Add tiered bulk discount (with tests)",
+    "base_ref": "main",
+    "head_ref": "scn/06-feature-with-tests-GAI-428",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "8a35f06b0b9541e92c4d28696816d3526d101f66",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 8058,
+    "cost_usd": 0.017713,
+    "tokens": {
+      "input": 4,
+      "output": 774,
+      "cache_read": 10851,
+      "cache_creation": 2220,
+      "estimated_prompt": 1937
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "Adds bulk_discount() with tiered percentages that delegates to apply_discount, plus parametrized tests at tier boundaries. The arithmetic and expected test values are correct. The only gap is that the function doesn't validate its input.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "app/pricing.py",
+      "line_start": 10,
+      "line_end": 20,
+      "title": "No validation of negative/zero quantity in bulk_discount",
+      "rationale": "A negative quantity falls into the 0% tier and returns a negative total, which could produce credits or refunds in B2B checkout. apply_discount validates percent, but bulk_discount doesn't validate quantity. The tests also don't cover quantity 0 or negative values.",
+      "recommendation": "Raise ValueError when quantity < 1 (or < 0), and add a test for that case.",
+      "confidence": "medium",
+      "evidence": "def bulk_discount(unit_price: Decimal, quantity: int) -> Decimal:",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/pricing.py",
+        "status": "modified",
+        "additions": 11,
+        "deletions": 0
+      },
+      {
+        "path": "tests/test_pricing.py",
+        "status": "modified",
+        "additions": 8,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "low": 1
+    },
+    "actionable": 0,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

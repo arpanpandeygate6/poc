@@ -1,0 +1,98 @@
+[
+  {
+    "case": "10261",
+    "run": 1,
+    "expect": "no_blocking",
+    "pass": true,
+    "why": "0 critical/high",
+    "verdict": "no_blocking_issues",
+    "seconds": 8.5,
+    "cost_usd": 0.029004,
+    "findings": [
+      "suggestion/low/correctness technicianRouteController.js:3280 Error callback references undefined `response`; INVOICE_ALREADY_EXIST also not handled as error path"
+    ]
+  },
+  {
+    "case": "10261",
+    "run": 2,
+    "expect": "no_blocking",
+    "pass": true,
+    "why": "0 critical/high",
+    "verdict": "changes_suggested",
+    "seconds": 12.5,
+    "cost_usd": 0.036985,
+    "findings": [
+      "actionable/medium/correctness technicianRouteController.js:3280 Error callback references undefined `response`, and INVOICE_ALREADY_EXIST is only handled in the success callback",
+      "suggestion/low/edge_case technicianRouteController.js:3260 existingInvoiceIdForRecreate is stored on a shared scope and can be stale or undefined"
+    ]
+  },
+  {
+    "case": "10261",
+    "run": 3,
+    "expect": "no_blocking",
+    "pass": true,
+    "why": "0 critical/high",
+    "verdict": "no_blocking_issues",
+    "seconds": 9.0,
+    "cost_usd": 0.034287,
+    "findings": [
+      "suggestion/low/correctness technicianRouteController.js:3272 Error callback references undefined 'response'; refresh uses possibly missing routeId/array"
+    ]
+  },
+  {
+    "case": "P1-spinner-never-reset",
+    "run": 1,
+    "expect": "blocking",
+    "pass": true,
+    "why": "1 critical/high",
+    "verdict": "blocking_issues_found",
+    "seconds": 9.3,
+    "cost_usd": 0.029672,
+    "findings": [
+      "actionable/high/correctness technicianRouteController.js:3270 creatingJobInvoice flag is never reset after a successful invoice request",
+      "suggestion/low/edge_case technicianRouteController.js:3279 Error callback references undefined `response`, and routeId may be missing on postData"
+    ]
+  },
+  {
+    "case": "P2-wrong-arguments",
+    "run": 1,
+    "expect": "blocking",
+    "pass": true,
+    "why": "1 critical/high",
+    "verdict": "blocking_issues_found",
+    "seconds": 6.7,
+    "cost_usd": 0.026166,
+    "findings": [
+      "actionable/high/correctness technicianRouteController.js:3304 closeJob calls createOneJobInvoice with wrong arguments (postData dropped)",
+      "suggestion/low/correctness technicianRouteController.js:3282 Error callback references undefined `response`"
+    ]
+  },
+  {
+    "case": "P3-undefined-name",
+    "run": 1,
+    "expect": "blocking",
+    "pass": true,
+    "why": "1 critical/high",
+    "verdict": "blocking_issues_found",
+    "seconds": 12.8,
+    "cost_usd": 0.038245,
+    "findings": [
+      "actionable/high/correctness oneTimeJobOverviewController.js:1483 Undefined variable `invoiceId` causes ReferenceError on recreate",
+      "suggestion/low/correctness technicianRouteController.js:3280 Error handler references undefined `response`; popup state is not reset"
+    ]
+  },
+  {
+    "case": "P4-id-never-set",
+    "run": 1,
+    "expect": "mentions:existingInvoiceIdForRecreate",
+    "pass": true,
+    "why": "mentioned",
+    "verdict": "blocking_issues_found",
+    "seconds": 18.7,
+    "cost_usd": 0.049592,
+    "findings": [
+      "actionable/high/correctness technicianRouteController.js:3271 existingInvoiceIdForRecreate is never assigned, so existingInvoiceId is sent as undefined",
+      "actionable/low/correctness technicianRouteController.js:3281 Error callback references undefined `response`"
+    ]
+  }
+]

@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "run_id": "f8727b9b399d49eba7b454d850ace738",
+  "started_at": "2026-11-24T13:03:07+00:00",
+  "finished_at": "2026-11-24T13:03:16+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Document local development setup",
+    "base_ref": "main",
+    "head_ref": "scn/12-docs-only",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "f9ff13a5e3426f05cb63fac124c4dd84e9982d7b",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 9629,
+    "cost_usd": 0.015651,
+    "tokens": {
+      "input": 6,
+      "output": 763,
+      "cache_read": 16126,
+      "cache_creation": 1599,
+      "estimated_prompt": 1597
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "README-only change adding a Development section with venv, editable install with a dev extra, and pytest. The repo has no packaging metadata, so the documented install step would fail.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "README.md",
+      "line_start": 6,
+      "line_end": 6,
+      "title": "Documented `pip install -e .[dev]` has no packaging metadata to work",
+      "rationale": "The repo tree has no pyproject.toml, setup.py or setup.cfg, so an editable install with a `dev` extra fails. A new contributor following these steps would hit an error. The `[dev]` extra is also undefined. The unquoted `.[dev]` can also break in zsh, where the brackets are treated as a glob.",
+      "recommendation": "Add packaging metadata that defines a `dev` extra with pytest, or change the instructions to something that works, such as `pip install pytest` followed by `pytest`. Quote the extra as `'.[dev]'` either way.",
+      "confidence": "medium",
+      "evidence": "pip install -e .[dev]",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "README.md",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

@@ -1,0 +1,8 @@
+2026-11-24T13:48:56+00:00 run a0f8c635c195416f89c24a19b4990ace start source=local repo=/Users/arpanpandey/poc/eval/.work/gate6/P1-spinner-never-reset base=399b89eb8e9e head=c3869a8092fa
+2026-11-24T13:48:56+00:00 diff: 4 files, 4 reviewable, 0 skipped
+2026-11-24T13:48:56+00:00 chunks: 1 (budget 40000 tok/chunk, max 8); overflow files: 0
+2026-11-24T13:48:56+00:00 claude cli: /Users/arpanpandey/.vscode/extensions/anthropic.claude-code-2.1.331-darwin-arm64/resources/native-binary/claude (2.1.331 (Claude Code))
+2026-11-24T13:48:56+00:00 workspace: /var/folders/_7/v2h3v1rd4rx_4p81c7dddy5m0000gn/T/prreview-ws-7pdjrrq8 files=4 related_tests=0 guidance=[]
+2026-11-24T13:48:56+00:00 chunk 1/1: 4 files, ~2396 prompt tokens, budget $1.00
+2026-11-24T13:49:05+00:00 chunk 1: ok in 9075ms, $0.0297, attempts=1, findings=2
+2026-11-24T13:49:05+00:00 run a0f8c635c195416f89c24a19b4990ace done: status=completed verdict=blocking_issues_found findings=2 cost=$0.0297

@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "run_id": "e62fbaa1b280406e8c4d57cb2b53a5ae",
+  "started_at": "2026-11-24T13:00:14+00:00",
+  "finished_at": "2026-11-24T13:00:23+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Document local development setup",
+    "base_ref": "main",
+    "head_ref": "scn/12-docs-only",
+    "base_sha": "42deebca437edf6280ae9ffe05e4941485f2f365",
+    "head_sha": "273b9d030670c4f020a07d65dee969cab1b4e721",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 9172,
+    "cost_usd": 0.018099,
+    "tokens": {
+      "input": 6,
+      "output": 900,
+      "cache_read": 16393,
+      "cache_creation": 1862,
+      "estimated_prompt": 1597
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "README adds a Development section with venv, editable install with a dev extra, and pytest. The repo tree has no packaging metadata, so the documented install step can't work as written.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "README.md",
+      "line_start": 6,
+      "line_end": 6,
+      "title": "Documented `pip install -e .[dev]` cannot work: no pyproject.toml/setup.py in repo",
+      "rationale": "The repository file list has no pyproject.toml, setup.py or setup.cfg, so an editable install fails and no `dev` extra exists. A new contributor following these steps would hit an error. Unquoted `.[dev]` also fails in zsh because of glob expansion.",
+      "recommendation": "Add packaging metadata that defines a `dev` extra with pytest, or change the instructions to `pip install pytest`. Quote the extra as `pip install -e '.[dev]'`. Also mention the Python 3.11+ requirement from CONTRIBUTING.md.",
+      "confidence": "medium",
+      "evidence": "pip install -e .[dev]",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "README.md",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

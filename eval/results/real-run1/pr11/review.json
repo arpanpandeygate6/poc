@@ -1,0 +1,97 @@
+{
+  "schema_version": "1.0",
+  "run_id": "4c67544c09154e8a978cec217608e779",
+  "started_at": "2026-11-29T12:47:08+00:00",
+  "finished_at": "2026-11-29T12:47:18+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Retry a rate-limited PR review once automatically",
+    "base_ref": "03177ae40fa01e9b1842982e56b5581793eae55b^1",
+    "head_ref": "03177ae40fa01e9b1842982e56b5581793eae55b^2",
+    "base_sha": "bb799367fb8bd4b1dad4b3cb58dd2283f073c872",
+    "head_sha": "8988bc5c9578ffc3db98a8ab4a2f1fb0b4760f62",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 10681,
+    "cost_usd": 0.03755,
+    "tokens": {
+      "input": 2,
+      "output": 1246,
+      "cache_read": 4542,
+      "cache_creation": 6158,
+      "estimated_prompt": 5003
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "Adds one automatic retry for AI rate-limited PR reviews, using an in-memory setTimeout. The retry is dropped if a newer trigger arrives, and the failure comment now says when the retry will happen. The logic is mostly sound and tests cover the main paths. The risks are the retry's durability and a few small state edge cases.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "edge_case",
+      "kind": "actionable",
+      "file": "lib/review-queue.ts",
+      "line_start": 78,
+      "line_end": 88,
+      "title": "In-memory timer of up to 1h may never fire in serverless or restarted processes, yet the comment promises a retry",
+      "rationale": "The retry relies on setTimeout of up to an hour in a Next.js route handler. On serverless hosts or after a restart or deploy, the process can be frozen or killed and the timer is lost. The PR comment still says \"I'll retry automatically\", so the PR could stay unreviewed with no further notice. The timer also keeps the process alive.",
+      "recommendation": "Use a durable scheduler or job queue, or lower the promise's strength (\"may retry\"). At minimum, document the assumption of a long-lived Node server, and consider timer.unref().",
+      "confidence": "medium",
+      "evidence": "setTimeout(() => {\n    if (triggers.get(payload.prUrl) !== triggerCount) {",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/api/webhook/github/route.ts",
+        "status": "modified",
+        "additions": 5,
+        "deletions": 2
+      },
+      {
+        "path": "lib/review-queue.test.ts",
+        "status": "modified",
+        "additions": 56,
+        "deletions": 3
+      },
+      {
+        "path": "lib/review-queue.ts",
+        "status": "modified",
+        "additions": 56,
+        "deletions": 7
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 1,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

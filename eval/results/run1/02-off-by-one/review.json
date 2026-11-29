@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0",
+  "run_id": "043a724d7ca1479898ce1858d467bc88",
+  "started_at": "2026-11-24T12:59:17+00:00",
+  "finished_at": "2026-11-24T12:59:20+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Simplify pagination offset computation",
+    "base_ref": "main",
+    "head_ref": "scn/02-off-by-one",
+    "base_sha": "42deebca437edf6280ae9ffe05e4941485f2f365",
+    "head_sha": "e87371a32e20f99831366968996bd410bfa906bf",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 3521,
+    "cost_usd": 0.00944,
+    "tokens": {
+      "input": 2,
+      "output": 407,
+      "cache_read": 4542,
+      "cache_creation": 1228,
+      "estimated_prompt": 1619
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Changes the offset in paginate() from (page - 1) * per_page to page * per_page. With 1-based pages (validated by page >= 1), this skips the first page of results and is a behavioral regression, not a cleanup.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/pagination.py",
+      "line_start": 7,
+      "line_end": 7,
+      "title": "Off-by-one in pagination offset skips first page",
+      "rationale": "The function validates page >= 1, so pages are 1-based. start = page * per_page makes page 1 start at per_page, so the first page of items is never returned. Every page is shifted by one, and the last page can come back empty. This is not a simplification of the old formula.",
+      "recommendation": "Restore start = (page - 1) * per_page. Check that tests/test_pagination.py covers page 1.",
+      "confidence": "high",
+      "evidence": "start = page * per_page",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/pagination.py",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

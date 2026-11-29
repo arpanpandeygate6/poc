@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "prreview/model_output/1.0",
+  "title": "Per-chunk review output produced by Claude (sent to `claude -p --json-schema`)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "files_reviewed", "findings"],
+  "properties": {
+    "summary": {
+      "type": "string",
+      "description": "2-5 sentence neutral summary of what the changes in this chunk do and the overall risk."
+    },
+    "files_reviewed": {
+      "type": "array",
+      "description": "Paths (from the chunk file list) that were actually reviewed.",
+      "items": {"type": "string"}
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title", "severity", "category", "kind", "file", "line_start", "line_end",
+          "rationale", "recommendation", "confidence", "evidence", "tests_checked"
+        ],
+        "properties": {
+          "title": {"type": "string", "description": "One-line description of the problem."},
+          "severity": {"type": "string", "enum": ["critical", "high", "medium", "low", "info"]},
+          "category": {
+            "type": "string",
+            "enum": ["correctness", "security", "edge_case", "code_quality", "testing", "performance"]
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["actionable", "suggestion"],
+            "description": "actionable = defect that should be fixed before merge; suggestion = optional improvement."
+          },
+          "file": {"type": "string", "description": "Repository-relative path exactly as in the chunk file list."},
+          "line_start": {"type": "integer", "description": "New-file line number (left-hand number in the diff listing). 0 = file-level."},
+          "line_end": {"type": "integer", "description": "New-file line number, >= line_start. 0 = file-level."},
+          "rationale": {"type": "string", "description": "Why this is a problem, referencing the changed code."},
+          "recommendation": {"type": "string", "description": "Concrete fix."},
+          "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
+          "evidence": {"type": "string", "description": "Short verbatim quote of the relevant changed code."},
+          "tests_checked": {
+            "type": "array",
+            "description": "For category=testing: test paths / searches performed. Empty array otherwise.",
+            "items": {"type": "string"}
+          }
+        }
+      }
+    }
+  }
+}

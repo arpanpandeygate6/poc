@@ -1,0 +1,88 @@
+{
+  "schema_version": "1.0",
+  "run_id": "3e6d1c495e574c5796778da7a522ba67",
+  "started_at": "2026-11-29T12:45:51+00:00",
+  "finished_at": "2026-11-29T12:46:03+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release Checklist: look for reverts within the release's window, not \u2026",
+    "base_ref": "cf08c4ba39195f7a30ecfb0a92f95be0e544d898^1",
+    "head_ref": "cf08c4ba39195f7a30ecfb0a92f95be0e544d898^2",
+    "base_sha": "c7363c1f3e40a98d2ce409e706cc799cba31f46a",
+    "head_sha": "0614e056bb7ba8f6d18847254893781af38e9f55",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 12675,
+    "cost_usd": 0.030153,
+    "tokens": {
+      "input": 4,
+      "output": 595,
+      "cache_read": 13835,
+      "cache_creation": 5703,
+      "estimated_prompt": 4069
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 11
+    }
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "The PR limits revert scanning to the release window. It computes the window start once from the release versions, using windowStart and fetchAllVersions, and reuses it for the untracked-PR step. It also rewords the \"couldn't list commits\" message to \"couldn't read all of its commits\", and updates the tests to match. It adds a test that checks the `since` parameter. The risk is low. The only side effect I found is that fetchAllVersions now runs on every report, but its failure is caught and falls back to r.versions.",
+  "findings": [],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "components/ReadinessReport.tsx",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "lib/release-readiness-data.test.ts",
+        "status": "modified",
+        "additions": 13,
+        "deletions": 2
+      },
+      {
+        "path": "lib/release-readiness-data.ts",
+        "status": "modified",
+        "additions": 7,
+        "deletions": 5
+      },
+      {
+        "path": "lib/release-readiness.test.ts",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 3
+      },
+      {
+        "path": "lib/release-readiness.ts",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {},
+    "actionable": 0,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

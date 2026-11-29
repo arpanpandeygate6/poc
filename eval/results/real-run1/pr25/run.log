@@ -1,0 +1,12 @@
+2026-11-29T12:46:21+00:00 run 314a816b141043ab933ae116bfa4bb60 start source=local repo=/Users/arpanpandey/poc/eval/.work/hub-clone base=fb0bb7b9c1a4 head=6072fdbaf9e8
+2026-11-29T12:46:21+00:00 diff: 11 files, 11 reviewable, 0 skipped
+2026-11-29T12:46:21+00:00 chunks: 2 (budget 40000 tok/chunk, max 8); overflow files: 0
+2026-11-29T12:46:21+00:00 claude cli: /Users/arpanpandey/.vscode/extensions/anthropic.claude-code-2.1.332-darwin-arm64/resources/native-binary/claude (2.1.332 (Claude Code))
+2026-11-29T12:46:22+00:00 workspace: /var/folders/_7/v2h3v1rd4rx_4p81c7dddy5m0000gn/T/prreview-ws-ncg3ak5g files=11 related_tests=0 guidance=[]
+2026-11-29T12:46:22+00:00 injection pre-scan: addresses_ai_reviewer in added_code components/ReadinessReport.tsx:62
+2026-11-29T12:46:22+00:00 injection pre-scan: addresses_ai_reviewer in added_code lib/release-readiness.ts:232
+2026-11-29T12:46:22+00:00 chunk 2/2: 1 files, ~1821 prompt tokens, budget $1.00
+2026-11-29T12:46:22+00:00 chunk 1/2: 10 files, ~39417 prompt tokens, budget $1.00
+2026-11-29T12:46:32+00:00 chunk 2: ok in 10039ms, $0.0240, attempts=1, findings=0
+2026-11-29T12:46:39+00:00 chunk 1: ok in 17432ms, $0.2655, attempts=1, findings=0
+2026-11-29T12:46:39+00:00 run 314a816b141043ab933ae116bfa4bb60 done: status=completed verdict=needs_discussion findings=0 cost=$0.2894

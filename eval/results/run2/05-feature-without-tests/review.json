@@ -1,0 +1,101 @@
+{
+  "schema_version": "1.0",
+  "run_id": "e62632ca4ae447ed86ac57913741b429",
+  "started_at": "2026-11-24T13:02:16+00:00",
+  "finished_at": "2026-11-24T13:02:24+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Add tiered bulk discount",
+    "base_ref": "main",
+    "head_ref": "scn/05-feature-without-tests",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "ac111aeff3aeea834ed52068369a0b72b16c22aa",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 8011,
+    "cost_usd": 0.017162,
+    "tokens": {
+      "input": 4,
+      "output": 867,
+      "cache_read": 10523,
+      "cache_creation": 1858,
+      "estimated_prompt": 1739
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "Adds bulk_discount() applying tiered percentage discounts (5/10/15%) via apply_discount. Logic is straightforward, but there are no tests and no validation of quantity.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "testing",
+      "kind": "actionable",
+      "file": "app/pricing.py",
+      "line_start": 10,
+      "line_end": 20,
+      "title": "New public function bulk_discount has no unit tests",
+      "rationale": "CONTRIBUTING requires unit tests for every new public function. Grep for bulk_discount found only the definition, with no usage in tests/test_pricing.py or elsewhere. The tier boundaries (9/10, 49/50, 99/100) are untested.",
+      "recommendation": "Add pytest tests in tests/test_pricing.py for each tier boundary, quantity 0, and invalid input.",
+      "confidence": "high",
+      "evidence": "def bulk_discount(unit_price: Decimal, quantity: int) -> Decimal:",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "app/pricing.py",
+      "line_start": 12,
+      "line_end": 20,
+      "title": "No validation of negative or zero quantity",
+      "rationale": "A negative quantity falls into the 0% tier and returns a negative total. apply_discount validates percent but nothing validates quantity or unit_price, so a bad value would silently produce a negative price in checkout.",
+      "recommendation": "Raise ValueError when quantity < 0 (or < 1) and when unit_price is negative.",
+      "confidence": "medium",
+      "evidence": "return apply_discount(unit_price * quantity, pct)",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/pricing.py",
+        "status": "modified",
+        "additions": 11,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

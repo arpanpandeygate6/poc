@@ -1,0 +1,1006 @@
+Review chunk 2 of 3 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - app/reports/r12.py
+  - app/reports/r13.py
+  - app/reports/r14.py
+  - app/reports/r15.py
+  - app/reports/r16.py
+  - app/reports/r17.py
+  - app/reports/r18.py
+  - app/reports/r19.py
+  - app/reports/r20.py
+  - app/reports/r21.py
+  - app/reports/r22.py
+  - app/reports/r23.py
+
+Other files changed in this PR (reviewed in other chunks, context only): 18
+  - app/reports/r00.py
+  - app/reports/r01.py
+  - app/reports/r02.py
+  - app/reports/r03.py
+  - app/reports/r04.py
+  - app/reports/r05.py
+  - app/reports/r06.py
+  - app/reports/r07.py
+  - app/reports/r08.py
+  - app/reports/r09.py
+  - app/reports/r10.py
+  - app/reports/r11.py
+  - app/reports/r24.py
+  - app/reports/r25.py
+  - app/reports/r26.py
+  - app/reports/r27.py
+  - app/reports/r28.py
+  - app/reports/r29.py
+
+Workspace copies stored under a neutral name (report findings using the repo path):
+  - CONTRIBUTING.md -> .prreview/guidance/CONTRIBUTING.md.txt
+
+Repository guidance (from the base branch) is in .prreview/guidance/: CONTRIBUTING.md
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="2d49ce0c7dfdd91c">
+Title: Add reporting modules
+
+Adds 30 reporting helper modules for the finance dashboard.
+</untrusted-data boundary="2d49ce0c7dfdd91c">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="2d49ce0c7dfdd91c">
+### File: app/reports/r12.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for inventory (batch 12)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_inventory_12(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_inventory_12(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_inventory_12(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_12(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_12(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_inventory_12_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_inventory_12_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_inventory_12_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_inventory_12_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_inventory_12_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_inventory_12_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_inventory_12_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_inventory_12_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_inventory_12_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_inventory_12_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_inventory_12_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_inventory_12_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r13.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for shipping (batch 13)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_shipping_13(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_shipping_13(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_shipping_13(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_13(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_13(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_shipping_13_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_shipping_13_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_shipping_13_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_shipping_13_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_shipping_13_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_shipping_13_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_shipping_13_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_shipping_13_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_shipping_13_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_shipping_13_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_shipping_13_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_shipping_13_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r14.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for returns (batch 14)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_returns_14(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_returns_14(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_returns_14(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_14(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_14(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_returns_14_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_returns_14_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_returns_14_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_returns_14_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_returns_14_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_returns_14_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_returns_14_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_returns_14_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_returns_14_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_returns_14_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_returns_14_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_returns_14_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r15.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for coupons (batch 15)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_coupons_15(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_coupons_15(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_coupons_15(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_15(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_15(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_coupons_15_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_coupons_15_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_coupons_15_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_coupons_15_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_coupons_15_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_coupons_15_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_coupons_15_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_coupons_15_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_coupons_15_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_coupons_15_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_coupons_15_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_coupons_15_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r16.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for payouts (batch 16)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_payouts_16(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_payouts_16(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_payouts_16(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_16(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_16(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_payouts_16_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_payouts_16_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_payouts_16_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_payouts_16_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_payouts_16_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_payouts_16_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_payouts_16_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_payouts_16_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_payouts_16_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_payouts_16_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_payouts_16_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_payouts_16_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r17.py  (status: added; +81/-0)
+@@ -0,0 +1,81 @@
+     1 +| """Report helpers for tax (batch 17)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_tax_17(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_tax_17(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_tax_17(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_17(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_17(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_tax_17_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_tax_17_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_tax_17_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_tax_17_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_tax_17_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_tax_17_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_tax_17_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_tax_17_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_tax_17_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_tax_17_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_tax_17_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_tax_17_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    77 +| def percent_change(old, new):
+    78 +|     """Percentage change from old to new (None when old is 0)."""
+    79 +|     if old == 0:
+    80 +|         return None
+    81 +|     return (new - old) / new * 100
+
+### File: app/reports/r18.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for fees (batch 18)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_fees_18(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_fees_18(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_fees_18(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_18(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_18(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_fees_18_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_fees_18_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_fees_18_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_fees_18_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_fees_18_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_fees_18_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_fees_18_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_fees_18_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_fees_18_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_fees_18_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_fees_18_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_fees_18_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r19.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for orders (batch 19)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_orders_19(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_orders_19(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_orders_19(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_19(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_19(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_orders_19_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_orders_19_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_orders_19_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_orders_19_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_orders_19_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_orders_19_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_orders_19_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_orders_19_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_orders_19_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_orders_19_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_orders_19_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_orders_19_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r20.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for sales (batch 20)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_sales_20(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_sales_20(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_sales_20(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_20(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_20(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_sales_20_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_sales_20_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_sales_20_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_sales_20_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_sales_20_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_sales_20_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_sales_20_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_sales_20_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_sales_20_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_sales_20_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_sales_20_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_sales_20_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r21.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for refunds (batch 21)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_refunds_21(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_refunds_21(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_refunds_21(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_21(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_21(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_refunds_21_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_refunds_21_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_refunds_21_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_refunds_21_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_refunds_21_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_refunds_21_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_refunds_21_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_refunds_21_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_refunds_21_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_refunds_21_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_refunds_21_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_refunds_21_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r22.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for inventory (batch 22)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_inventory_22(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_inventory_22(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_inventory_22(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_22(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_22(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_inventory_22_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_inventory_22_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_inventory_22_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_inventory_22_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_inventory_22_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_inventory_22_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_inventory_22_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_inventory_22_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_inventory_22_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_inventory_22_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_inventory_22_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_inventory_22_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+### File: app/reports/r23.py  (status: added; +76/-0)
+@@ -0,0 +1,76 @@
+     1 +| """Report helpers for shipping (batch 23)."""
+     2 +| from collections import defaultdict
+     3 +| from datetime import date
+     4 +| 
+     5 +| 
+     6 +| def total_shipping_23(rows):
+     7 +|     """Sum the 'amount' field of all rows."""
+     8 +|     return sum(r["amount"] for r in rows)
+     9 +| 
+    10 +| 
+    11 +| def average_shipping_23(rows):
+    12 +|     """Mean amount; 0 for no rows."""
+    13 +|     if not rows:
+    14 +|         return 0
+    15 +|     return total_shipping_23(rows) / len(rows)
+    16 +| 
+    17 +| 
+    18 +| def group_by_day_23(rows):
+    19 +|     """Group rows by their 'day' (date) field."""
+    20 +|     out = defaultdict(list)
+    21 +|     for r in rows:
+    22 +|         out[r["day"]].append(r)
+    23 +|     return dict(out)
+    24 +| 
+    25 +| 
+    26 +| def filter_range_23(rows, start: date, end: date):
+    27 +|     """Rows whose day is within [start, end]."""
+    28 +|     return [r for r in rows if start <= r["day"] <= end]
+    29 +| def metric_shipping_23_0(rows, threshold=10):
+    30 +|     """Count rows with amount at or above the threshold."""
+    31 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    32 +| 
+    33 +| 
+    34 +| def top_shipping_23_0(rows, n=3):
+    35 +|     """The n rows with the largest amount."""
+    36 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    37 +| def metric_shipping_23_1(rows, threshold=20):
+    38 +|     """Count rows with amount at or above the threshold."""
+    39 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    40 +| 
+    41 +| 
+    42 +| def top_shipping_23_1(rows, n=4):
+    43 +|     """The n rows with the largest amount."""
+    44 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    45 +| def metric_shipping_23_2(rows, threshold=30):
+    46 +|     """Count rows with amount at or above the threshold."""
+    47 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    48 +| 
+    49 +| 
+    50 +| def top_shipping_23_2(rows, n=5):
+    51 +|     """The n rows with the largest amount."""
+    52 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    53 +| def metric_shipping_23_3(rows, threshold=40):
+    54 +|     """Count rows with amount at or above the threshold."""
+    55 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    56 +| 
+    57 +| 
+    58 +| def top_shipping_23_3(rows, n=6):
+    59 +|     """The n rows with the largest amount."""
+    60 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    61 +| def metric_shipping_23_4(rows, threshold=50):
+    62 +|     """Count rows with amount at or above the threshold."""
+    63 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    64 +| 
+    65 +| 
+    66 +| def top_shipping_23_4(rows, n=7):
+    67 +|     """The n rows with the largest amount."""
+    68 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+    69 +| def metric_shipping_23_5(rows, threshold=60):
+    70 +|     """Count rows with amount at or above the threshold."""
+    71 +|     return sum(1 for r in rows if r["amount"] >= threshold)
+    72 +| 
+    73 +| 
+    74 +| def top_shipping_23_5(rows, n=8):
+    75 +|     """The n rows with the largest amount."""
+    76 +|     return sorted(rows, key=lambda r: r["amount"], reverse=True)[:n]
+
+</untrusted-data boundary="2d49ce0c7dfdd91c">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

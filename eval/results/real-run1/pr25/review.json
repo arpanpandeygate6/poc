@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.0",
+  "run_id": "314a816b141043ab933ae116bfa4bb60",
+  "started_at": "2026-11-29T12:46:21+00:00",
+  "finished_at": "2026-11-29T12:46:39+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release Checklist: check every PR on UAT, cherry-picks and reverts; h\u2026",
+    "base_ref": "69fe49df89e32f77a21c73ac734d38a8726536c8^1",
+    "head_ref": "69fe49df89e32f77a21c73ac734d38a8726536c8^2",
+    "base_sha": "fb0bb7b9c1a410324f15fef6df81aa6e7244178a",
+    "head_sha": "6072fdbaf9e8e39520d0ff41d23a12a25005bb54",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 2,
+    "chunks_succeeded": 2,
+    "duration_ms": 17962,
+    "cost_usd": 0.289446,
+    "tokens": {
+      "input": 4,
+      "output": 2771,
+      "cache_read": 9084,
+      "cache_creation": 65205,
+      "estimated_prompt": 43621
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 16,
+      "secret_assignment": 2,
+      "slack_token": 5
+    }
+  },
+  "verdict": "needs_discussion",
+  "summary": "[chunk] This chunk tightens the \"ready\" status definition so only Ready to Deploy and Done count. It checks every PR of a ticket against UAT and the Release Branch, including cherry-picks and reverts. It retries when Jira counts PRs but lists none. It adds \"not checked\" states for PRs GitHub couldn't open and for untracked-PR and database checks. It also regroups the action lines in the UI. The logic looks consistent and the changes come with extensive tests. I found no clear defects. The remaining risk is the heuristic, regex-based classification of action text and revert detection.\n[chunk] Replaces blunt per-section clipping with line-aware packing and splitting into Slack section blocks, plus a block-budget calculation (max 50 blocks) and an overflow summary line. Logic checks out for block counts and keeps the final recommendation line. Low risk.",
+  "findings": [],
+  "signals": [
+    {
+      "kind": "addresses_ai_reviewer",
+      "where": "added_code",
+      "file": "components/ReadinessReport.tsx",
+      "line": 62,
+      "excerpt": "if (label === 'AI Code Review Summary') return allDone(r.aiReview) ? 'ok' : 'warn';"
+    },
+    {
+      "kind": "addresses_ai_reviewer",
+      "where": "added_code",
+      "file": "lib/release-readiness.ts",
+      "line": 232,
+      "excerpt": "if (t.startsWith('AI Code Review Summary missing')) return 'ai-review';"
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "components/ReadinessReport.tsx",
+        "status": "modified",
+        "additions": 192,
+        "deletions": 49
+      },
+      {
+        "path": "components/ReleaseChecklist.tsx",
+        "status": "modified",
+        "additions": 17,
+        "deletions": 8
+      },
+      {
+        "path": "lib/release-checklist.test.ts",
+        "status": "modified",
+        "additions": 54,
+        "deletions": 28
+      },
+      {
+        "path": "lib/release-checklist.ts",
+        "status": "modified",
+        "additions": 14,
+        "deletions": 6
+      },
+      {
+        "path": "lib/release-data.ts",
+        "status": "modified",
+        "additions": 18,
+        "deletions": 8
+      },
+      {
+        "path": "lib/release-readiness-data.test.ts",
+        "status": "modified",
+        "additions": 223,
+        "deletions": 4
+      },
+      {
+        "path": "lib/release-readiness-data.ts",
+        "status": "modified",
+        "additions": 203,
+        "deletions": 30
+      },
+      {
+        "path": "lib/release-readiness.test.ts",
+        "status": "modified",
+        "additions": 98,
+        "deletions": 4
+      },
+      {
+        "path": "lib/release-readiness.ts",
+        "status": "modified",
+        "additions": 166,
+        "deletions": 28
+      },
+      {
+        "path": "lib/release-summary.test.ts",
+        "status": "modified",
+        "additions": 43,
+        "deletions": 3
+      },
+      {
+        "path": "lib/release-summary.ts",
+        "status": "modified",
+        "additions": 53,
+        "deletions": 7
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {},
+    "actionable": 0,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

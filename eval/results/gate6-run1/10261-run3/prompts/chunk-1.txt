@@ -1,0 +1,123 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js
+  - admin/scripts/controllers/technician-route/technicianRouteController.js
+  - admin/templates/one-time-job/one-time-job.html
+  - admin/templates/technician-route/technicianroute.html
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="1510ded23d682f67">
+Title: PM-20703 recreate invoice fixes
+
+## PM-20703: Duplicate one-time job invoices (recreate invoice fixes)
+A one-time job could get a second invoice when the page was stale and the user closed the job with an invoice again. The backend now refuses a duplicate (`INVOICE_ALREADY_EXIST`) unless the UI says the user really wants another invoice. This PR is the UI side of that.
+- "Yes, close and create another invoice" now calls `createJobInvoice(jobId, true)`, which sends `recreateInvoice: true` and `existingInvoiceId` to `/create_one_job_invoice`.
+- If the API answers `INVOICE_ALREADY_EXIST`, the job is reloaded instead of showing an error.
+- `checkInvoiceExist` keeps the job's current invoice id; "Yes, close and create another invoice" passes `recreateInvoice` through `closeJob` → `createOneJobInvoice`. On `INVOICE_ALREADY_EXIST` the route's job status is refreshed.
+</untrusted-data boundary="1510ded23d682f67">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="1510ded23d682f67">
+### File: admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js  (status: modified; +6/-2)
+@@ -1467,7 +1467,7 @@ $rootScope.closeJobWithoutJobCreation = () => {
+  1467  |     var statusNameObj = {statusName: 'Closed', id: 5}
+  1468  |     $scope.selectJobStatus(statusNameObj, true)
+  1469  | }
+       -| $rootScope.createJobInvoice = function(jobId){  
+  1470 +| $rootScope.createJobInvoice = function(jobId, recreateInvoice){  
+  1471  |     if ($scope.isProcessing) {
+  1472  |         return;
+  1473  |     }
+@@ -1479,7 +1479,8 @@ $rootScope.createJobInvoice = function(jobId){
+  1479  |     if($scope.billingSetting) {
+  1480  |         $scope.isProcessing = true;
+  1481  |         apiGateWay.send("/create_one_job_invoice", {
+       -|             "jobId": jobId
+  1482 +|             "jobId": jobId,
+  1483 +|             ...(recreateInvoice ? { "recreateInvoice": true, "existingInvoiceId": $scope.invoiceId } : {})
+  1484  |         }).then(function(response) {
+  1485  |             if (response.data.status == 201) { 
+  1486  |                 $scope.oneTimeJob();
+@@ -1501,6 +1502,9 @@ $rootScope.createJobInvoice = function(jobId){
+  1502  |                 }catch(e){
+  1503  | 
+  1504  |                 }
+  1505 +|             } else if (response.data.message == 'INVOICE_ALREADY_EXIST') {
+  1506 +|                 // Invoice was already created for this job (stale page), refresh the job
+  1507 +|                 $scope.oneTimeJob();
+  1508  |             } else{
+  1509  |                 $scope.errorProductForm = response.data.message ? response.data.message : 'Error';
+  1510  |                 setTimeout(function() {
+
+### File: admin/scripts/controllers/technician-route/technicianRouteController.js  (status: modified; +10/-4)
+@@ -3257,6 +3257,7 @@ angular.module('POOLAGENCY').controller('technicianRouteController', function ($
+  3257  |     $scope.checkInvoiceExist = (postData, routeId) => {
+  3258  |         apiGateWay.get("/one_off_job", { "jobId": postData.oneOfJobId }).then(function(response) {
+  3259  |             if (response.data.data && response.data.data.job && response.data.data.job.invoiceId) {
+  3260 +|                 $scope.existingInvoiceIdForRecreate = response.data.data.job.invoiceId;
+  3261  |                 $scope.showInvoiceExistPopup(postData);
+  3262  |             } else {
+  3263  |                 $scope.closeJob(postData, true);                
+@@ -3266,18 +3267,23 @@ angular.module('POOLAGENCY').controller('technicianRouteController', function ($
+  3267  |         })
+  3268  |     }
+  3269  |     $scope.creatingJobInvoice = false;
+       -|     $scope.createOneJobInvoice = (postData) => {
+  3270 +|     $scope.createOneJobInvoice = (postData, recreateInvoice=false) => {
+  3271  |         $scope.creatingJobInvoice = true;
+       -|         apiGateWay.send("/create_one_job_invoice", { "jobId": postData.oneOfJobId }).then(function(response) {
+  3272 +|         apiGateWay.send("/create_one_job_invoice", { "jobId": postData.oneOfJobId, ...(recreateInvoice ? { "recreateInvoice": true, "existingInvoiceId": $scope.existingInvoiceIdForRecreate } : {}) }).then(function(response) {
+  3273  |             $scope.creatingJobInvoice = false;
+  3274  |             $scope.closeInvoiceExistPopup();
+  3275 +|             if (response.data.message == 'INVOICE_ALREADY_EXIST') {
+  3276 +|                 // Another invoice was created for this job meanwhile (e.g. other tab), refresh the job status
+  3277 +|                 let _xJobStatusRoute = $rootScope.routes.flat().find(item => item.id == postData.routeId);
+  3278 +|                 if (_xJobStatusRoute) $rootScope.getAddress(_xJobStatusRoute, true);
+  3279 +|             }
+  3280  |         }, function(error){
+  3281  |             $scope.creatingJobInvoice = false;
+  3282  |             $scope.toastMessage('routeError', response.data.message);
+  3283  |         })
+  3284  |     }
+  3285  |     $scope.closingJob = false;
+       -|     $scope.closeJob = (postData, withInvoice=false) => {
+  3286 +|     $scope.closeJob = (postData, withInvoice=false, recreateInvoice=false) => {
+  3287  |         let oneOfJobIdStr = postData.oneOfJobId.toString() || '';
+  3288  |         let payload = {
+  3289  |             ...postData
+@@ -3295,7 +3301,7 @@ angular.module('POOLAGENCY').controller('technicianRouteController', function ($
+  3301  |                 $scope.setBoxStatusPopup = {};
+  3302  |                 $scope.toastMessage('routeSuccess', response.data.message);
+  3303  |                 if (withInvoice) {
+       -|                     $scope.createOneJobInvoice(postData)
+  3304 +|                     $scope.createOneJobInvoice(postData, recreateInvoice)
+  3305  |                 } else {
+  3306  |                     $scope.closeInvoiceExistPopup();
+  3307  |                 }
+
+### File: admin/templates/one-time-job/one-time-job.html  (status: modified; +1/-1)
+@@ -1760,7 +1760,7 @@
+  1760  |              <br />
+  1761  |              <div class="set-chem-button m-b20" style="text-align: center;">
+  1762  |                <button class="add-button" type="submit" ng-click="closeJobWithoutJobCreation(); closeInvoiceAlreadyCreatedModal()">No, just close the job</button>
+       -|                <button class="add-button" type="submit" ng-click="createJobInvoice(selectedJobIdForRecreateInvoice)">Yes, close and create another invoice</button>
+  1763 +|                <button class="add-button" type="submit" ng-click="createJobInvoice(selectedJobIdForRecreateInvoice, true)">Yes, close and create another invoice</button>
+  1764  |              </div>
+  1765  |            </div>
+  1766  |          </div>
+
+### File: admin/templates/technician-route/technicianroute.html  (status: modified; +1/-1)
+@@ -1222,7 +1222,7 @@
+  1222  |           <br />
+  1223  |           <div class="set-chem-button m-b20" style="text-align: center;">
+  1224  |             <button class="add-button" ng-disabled="creatingJobInvoice || closingJob" tabindex="-1" type="submit" ng-click="closeJob(selectedJobInfoForRecreateInvoice, false); closeInvoiceExistPopup()">No, just close the job</button>
+       -|             <button class="add-button" ng-disabled="creatingJobInvoice || closingJob" tabindex="-1" type="submit" ng-click="closeJob(selectedJobInfoForRecreateInvoice, true)">Yes, close and create another invoice</button>
+  1225 +|             <button class="add-button" ng-disabled="creatingJobInvoice || closingJob" tabindex="-1" type="submit" ng-click="closeJob(selectedJobInfoForRecreateInvoice, true, true)">Yes, close and create another invoice</button>
+  1226  |           </div>
+  1227  |         </div>
+  1228  |       </div>
+
+</untrusted-data boundary="1510ded23d682f67">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

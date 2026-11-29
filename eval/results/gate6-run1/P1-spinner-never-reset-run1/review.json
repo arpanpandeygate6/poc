@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "run_id": "a0f8c635c195416f89c24a19b4990ace",
+  "started_at": "2026-11-24T13:48:56+00:00",
+  "finished_at": "2026-11-24T13:49:05+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "399b89eb8e9eec894a8e823250d5d18369aeaf68",
+    "head_sha": "c3869a8092fac57f9f6af0eef3d9b09625ef6782",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 9295,
+    "cost_usd": 0.029672,
+    "tokens": {
+      "input": 2,
+      "output": 1273,
+      "cache_read": 4542,
+      "cache_creation": 4121,
+      "estimated_prompt": 3411
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "The PR passes a recreateInvoice flag and existingInvoiceId to /create_one_job_invoice from both the one-time-job overview and the technician route. It also refreshes the job when the API answers INVOICE_ALREADY_EXIST. The technician route change removes the reset of creatingJobInvoice in the success path, which is a regression.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3270,
+      "line_end": 3279,
+      "title": "creatingJobInvoice flag is never reset after a successful invoice request",
+      "rationale": "The diff removes `$scope.creatingJobInvoice = false;` from the success handler and does not add it back. The flag is set to true at the start of the call. After a successful response it stays true, so the buttons that use `ng-disabled=\"creatingJobInvoice || closingJob\"` remain disabled. The invoice popup actions can't be used again until the page reloads.",
+      "recommendation": "Restore `$scope.creatingJobInvoice = false;` at the top of the success callback, before `closeInvoiceExistPopup()`.",
+      "confidence": "high",
+      "evidence": "$scope.creatingJobInvoice = true;\n        apiGateWay.send(\"/create_one_job_invoice\", {...}).then(function(response) {\n            $scope.closeInvoiceExistPopup();",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3279,
+      "line_end": 3281,
+      "title": "Error callback references undefined `response`, and routeId may be missing on postData",
+      "rationale": "The error handler takes `error` but reads `response.data.message`, so it throws a ReferenceError and the toast never shows. This was already the case before the PR. The new refresh code finds the route with `postData.routeId`. `checkInvoiceExist` receives `routeId` as a separate argument, so postData may not carry it. If it doesn't, the refresh silently does nothing.",
+      "recommendation": "Use `error.data && error.data.message` in the error callback. Make sure routeId is set on postData, or pass it through explicitly.",
+      "confidence": "medium",
+      "evidence": "$rootScope.routes.flat().find(item => item.id == postData.routeId)",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 5
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

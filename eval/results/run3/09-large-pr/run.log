@@ -1,0 +1,12 @@
+2026-11-29T12:50:11+00:00 run df1c98106da44dc2b2849759d49471d4 start source=local repo=/Users/arpanpandey/poc/eval/.work/repo base=6c77f7fc5b6d head=33fcce9eaade
+2026-11-29T12:50:11+00:00 diff: 30 files, 30 reviewable, 0 skipped
+2026-11-29T12:50:11+00:00 chunks: 3 (budget 12000 tok/chunk, max 12); overflow files: 0
+2026-11-29T12:50:11+00:00 claude cli: /Users/arpanpandey/.vscode/extensions/anthropic.claude-code-2.1.332-darwin-arm64/resources/native-binary/claude (2.1.332 (Claude Code))
+2026-11-29T12:50:11+00:00 workspace: /var/folders/_7/v2h3v1rd4rx_4p81c7dddy5m0000gn/T/prreview-ws-id1rky2c files=31 related_tests=0 guidance=['CONTRIBUTING.md']
+2026-11-29T12:50:11+00:00 chunk 2/3: 12 files, ~12292 prompt tokens, budget $1.00
+2026-11-29T12:50:11+00:00 chunk 1/3: 12 files, ~12155 prompt tokens, budget $1.00
+2026-11-29T12:50:11+00:00 chunk 3/3: 6 files, ~6323 prompt tokens, budget $1.00
+2026-11-29T12:50:18+00:00 chunk 2: ok in 6856ms, $0.0888, attempts=1, findings=2
+2026-11-29T12:50:22+00:00 chunk 1: ok in 10439ms, $0.1031, attempts=1, findings=2
+2026-11-29T12:50:23+00:00 chunk 3: ok in 11542ms, $0.0672, attempts=1, findings=2
+2026-11-29T12:50:23+00:00 run df1c98106da44dc2b2849759d49471d4 done: status=completed verdict=blocking_issues_found findings=3 cost=$0.2591

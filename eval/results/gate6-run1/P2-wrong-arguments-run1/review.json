@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "run_id": "8373acdf7a2a4df48a2c6a3910d1bb82",
+  "started_at": "2026-11-24T13:49:05+00:00",
+  "finished_at": "2026-11-24T13:49:12+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "PM-20703 recreate invoice fixes",
+    "base_ref": "main",
+    "head_ref": "pr",
+    "base_sha": "e9059391515bc7c503b796df5b91699b17d6e5ab",
+    "head_sha": "62c1b5e99549eb459255370672441f84660b6982",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 6698,
+    "cost_usd": 0.026166,
+    "tokens": {
+      "input": 2,
+      "output": 922,
+      "cache_read": 4542,
+      "cache_creation": 4122,
+      "estimated_prompt": 3409
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Passes recreateInvoice through the UI for one-time job invoice creation and handles INVOICE_ALREADY_EXIST. The technician route controller has a clear argument bug in closeJob that breaks the \"create another invoice\" flow.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3304,
+      "line_end": 3304,
+      "title": "closeJob calls createOneJobInvoice with wrong arguments (postData dropped)",
+      "rationale": "createOneJobInvoice(postData, recreateInvoice) now receives the boolean as postData. postData.oneOfJobId is then undefined, so jobId is missing from the request. recreateInvoice defaults to false, so the recreate flag is never sent. This breaks every 'close with invoice' path, including the non-recreate one.",
+      "recommendation": "Call $scope.createOneJobInvoice(postData, recreateInvoice).",
+      "confidence": "high",
+      "evidence": "$scope.createOneJobInvoice(recreateInvoice)",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "correctness",
+      "kind": "suggestion",
+      "file": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+      "line_start": 3282,
+      "line_end": 3282,
+      "title": "Error callback references undefined `response`",
+      "rationale": "In the error handler, `response` is not defined (the parameter is `error`). This throws a ReferenceError instead of showing the toast.",
+      "recommendation": "Use error.data && error.data.message, or a fallback message.",
+      "confidence": "high",
+      "evidence": "$scope.toastMessage('routeError', response.data.message);",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "admin/scripts/controllers/technician-route/technicianRouteController.js",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 4
+      },
+      {
+        "path": "admin/templates/one-time-job/one-time-job.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      },
+      {
+        "path": "admin/templates/technician-route/technicianroute.html",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

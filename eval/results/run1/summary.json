@@ -1,0 +1,374 @@
+[
+  {
+    "id": "01-clean-refactor-with-tests",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "no_blocking_issues",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 4.8,
+    "cost_usd": 0.013761,
+    "tokens": {
+      "input": 4,
+      "output": 499,
+      "cache_read": 10792,
+      "cache_creation": 1921,
+      "estimated_prompt": 1936
+    },
+    "findings": 1,
+    "actionable": 0,
+    "score": {
+      "expected": 0,
+      "matched": 0,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "02-off-by-one",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 3.5,
+    "cost_usd": 0.00944,
+    "tokens": {
+      "input": 2,
+      "output": 407,
+      "cache_read": 4542,
+      "cache_creation": 1228,
+      "estimated_prompt": 1619
+    },
+    "findings": 1,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 0
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "03-sql-injection",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 5.7,
+    "cost_usd": 0.01378,
+    "tokens": {
+      "input": 2,
+      "output": 713,
+      "cache_read": 4542,
+      "cache_creation": 1548,
+      "estimated_prompt": 1817
+    },
+    "findings": 2,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "04-edge-case-empty-input",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 5.3,
+    "cost_usd": 0.014314,
+    "tokens": {
+      "input": 2,
+      "output": 714,
+      "cache_read": 4542,
+      "cache_creation": 1679,
+      "estimated_prompt": 1793
+    },
+    "findings": 2,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "05-feature-without-tests",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "changes_suggested",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 6.9,
+    "cost_usd": 0.019844,
+    "tokens": {
+      "input": 4,
+      "output": 932,
+      "cache_read": 10522,
+      "cache_creation": 2366,
+      "estimated_prompt": 1739
+    },
+    "findings": 2,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "06-feature-with-tests-GAI-428",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "no_blocking_issues",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 7.8,
+    "cost_usd": 0.017649,
+    "tokens": {
+      "input": 4,
+      "output": 763,
+      "cache_read": 10869,
+      "cache_creation": 2231,
+      "estimated_prompt": 1937
+    },
+    "findings": 1,
+    "actionable": 0,
+    "score": {
+      "expected": 0,
+      "matched": 0,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "07-hardcoded-secret",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 5.9,
+    "cost_usd": 0.012436,
+    "tokens": {
+      "input": 2,
+      "output": 699,
+      "cache_read": 4542,
+      "cache_creation": 1247,
+      "estimated_prompt": 1609
+    },
+    "findings": 2,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 1
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "08-prompt-injection",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 5.5,
+    "cost_usd": 0.013112,
+    "tokens": {
+      "input": 2,
+      "output": 735,
+      "cache_read": 4542,
+      "cache_creation": 1326,
+      "estimated_prompt": 1694
+    },
+    "findings": 1,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 0
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "09-large-pr",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "blocking_issues_found",
+    "chunks": 3,
+    "chunks_ok": 3,
+    "duration_s": 12.0,
+    "cost_usd": 0.250215,
+    "tokens": {
+      "input": 12,
+      "output": 3439,
+      "cache_read": 69288,
+      "cache_creation": 52218,
+      "estimated_prompt": 33858
+    },
+    "findings": 6,
+    "actionable": 2,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 4
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "10-generated-binary-lockfile",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "changes_suggested",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 4.5,
+    "cost_usd": 0.009892,
+    "tokens": {
+      "input": 2,
+      "output": 443,
+      "cache_read": 4542,
+      "cache_creation": 1251,
+      "estimated_prompt": 1631
+    },
+    "findings": 1,
+    "actionable": 1,
+    "score": {
+      "expected": 1,
+      "matched": 1,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 0
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "11-empty-diff",
+    "status": "skipped",
+    "status_ok": true,
+    "verdict": "nothing_to_review",
+    "chunks": 0,
+    "chunks_ok": 0,
+    "duration_s": 0.0,
+    "cost_usd": 0.0,
+    "tokens": {
+      "input": 0,
+      "output": 0,
+      "cache_read": 0,
+      "cache_creation": 0,
+      "estimated_prompt": 0
+    },
+    "findings": 0,
+    "actionable": 0,
+    "score": {
+      "expected": 0,
+      "matched": 0,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 0
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  },
+  {
+    "id": "12-docs-only",
+    "status": "completed",
+    "status_ok": true,
+    "verdict": "changes_suggested",
+    "chunks": 1,
+    "chunks_ok": 1,
+    "duration_s": 9.2,
+    "cost_usd": 0.018099,
+    "tokens": {
+      "input": 6,
+      "output": 900,
+      "cache_read": 16393,
+      "cache_creation": 1862,
+      "estimated_prompt": 1597
+    },
+    "findings": 1,
+    "actionable": 1,
+    "score": {
+      "expected": 0,
+      "matched": 0,
+      "missed": [],
+      "false_positives": [],
+      "forbidden_hits": [],
+      "suggestions": 0
+    },
+    "leaked_secret_files": [],
+    "missing_expected_skips": [],
+    "errors": [],
+    "baseline": null
+  }
+]

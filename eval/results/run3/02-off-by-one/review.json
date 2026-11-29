@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0",
+  "run_id": "610fa0e61232456a895037fd68cf353c",
+  "started_at": "2026-11-29T12:49:31+00:00",
+  "finished_at": "2026-11-29T12:49:37+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Simplify pagination offset computation",
+    "base_ref": "main",
+    "head_ref": "scn/02-off-by-one",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "ff64096cccffe1e30089c096551aef1da1a468cf",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 5871,
+    "cost_usd": 0.012181,
+    "tokens": {
+      "input": 4,
+      "output": 533,
+      "cache_read": 10309,
+      "cache_creation": 1453,
+      "estimated_prompt": 1619
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "The change replaces (page - 1) * per_page with page * per_page in paginate(). Pages are 1-indexed, as the page >= 1 validation shows. This skips the first page and shifts every page by one.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/pagination.py",
+      "line_start": 7,
+      "line_end": 7,
+      "title": "Off-by-one in pagination offset skips first page",
+      "rationale": "Pages are 1-indexed (page < 1 raises ValueError). With start = page * per_page, page 1 returns items[20:40] instead of items[0:20], so the first page is never reachable. The last page can come back empty. Existing tests such as paginate(range(50), 1, 20) == range(20) and page 3 == range(40, 50) would fail.",
+      "recommendation": "Restore start = (page - 1) * per_page.",
+      "confidence": "high",
+      "evidence": "start = page * per_page",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": [
+        "Severity lowered from critical to high: the highest allowed for correctness."
+      ]
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/pagination.py",
+        "status": "modified",
+        "additions": 1,
+        "deletions": 1
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 1,
+    "needs_confirmation": 0
+  }
+}

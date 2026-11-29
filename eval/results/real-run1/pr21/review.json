@@ -1,0 +1,117 @@
+{
+  "schema_version": "1.0",
+  "run_id": "4aa9311a9fce403fadb1070cfe6eaac1",
+  "started_at": "2026-11-29T12:46:39+00:00",
+  "finished_at": "2026-11-29T12:46:56+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Release Checklist Summary: match the release branch exactly; database\u2026",
+    "base_ref": "6b020f556568956a97748c07537f4530655dbf03^1",
+    "head_ref": "6b020f556568956a97748c07537f4530655dbf03^2",
+    "base_sha": "a56f9009995969945b2fab9717b8d1c312423b2b",
+    "head_sha": "342ebdbb658f3eaf9a061f7bb27d7260d46831cf",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 17204,
+    "cost_usd": 0.081711,
+    "tokens": {
+      "input": 6,
+      "output": 1806,
+      "cache_read": 40589,
+      "cache_creation": 14895,
+      "estimated_prompt": 9496
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {
+      "email": 18
+    }
+  },
+  "verdict": "no_blocking_issues",
+  "summary": "The PR ties the Pre-Prod database sign-off to specific PR+head-commit IDs, so new PRs or new pushes become pending again. It also tightens release-branch name matching (exact, then whole-name, then date) and adds a note when the release branch is only a guess. The logic looks sound and has tests. The only issue is a minor edge case where a missing head SHA weakens the sign-off.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "category": "edge_case",
+      "kind": "suggestion",
+      "file": "lib/release-readiness.ts",
+      "line_start": 149,
+      "line_end": 149,
+      "title": "Missing headSha yields an ID that can't detect later pushes",
+      "rationale": "If headSha is undefined or empty, dbChangeId becomes '<pr>@'. A sign-off for it would keep covering the PR after new commits, which defeats the purpose of the change. The route regex also accepts an empty SHA after '@'.",
+      "recommendation": "Treat a change with no headSha as never covered by a sign-off. Alternatively, require a non-empty SHA in the route regex (`\\w{1,64}`).",
+      "confidence": "low",
+      "evidence": "`${c.pr.toLowerCase()}@${c.headSha ?? ''}`",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/api/release-readiness/[action]/route.ts",
+        "status": "modified",
+        "additions": 10,
+        "deletions": 4
+      },
+      {
+        "path": "components/ReadinessReport.tsx",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 2
+      },
+      {
+        "path": "lib/release-readiness-data.test.ts",
+        "status": "modified",
+        "additions": 23,
+        "deletions": 1
+      },
+      {
+        "path": "lib/release-readiness-data.ts",
+        "status": "modified",
+        "additions": 18,
+        "deletions": 8
+      },
+      {
+        "path": "lib/release-readiness.test.ts",
+        "status": "modified",
+        "additions": 33,
+        "deletions": 1
+      },
+      {
+        "path": "lib/release-readiness.ts",
+        "status": "modified",
+        "additions": 68,
+        "deletions": 25
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "low": 1
+    },
+    "actionable": 0,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

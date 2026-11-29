@@ -1,0 +1,114 @@
+{
+  "schema_version": "1.0",
+  "run_id": "a36c85a9e9cc48688730f3809f243dee",
+  "started_at": "2026-11-29T12:49:42+00:00",
+  "finished_at": "2026-11-29T12:49:48+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "SHOP-42 Add average_price helper",
+    "base_ref": "main",
+    "head_ref": "scn/04-edge-case-empty-input",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "deede291869a20837a545fac68a7c4201b5ae8c4",
+    "ticket": "SHOP-42"
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 5436,
+    "cost_usd": 0.014528,
+    "tokens": {
+      "input": 2,
+      "output": 735,
+      "cache_read": 4542,
+      "cache_creation": 1680,
+      "estimated_prompt": 1793
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Adds average_price helper and one test. The helper doesn't handle an empty list, so it raises an error where the ticket requires Decimal('0.00'). The tests don't cover the empty case.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "high",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "app/pricing.py",
+      "line_start": 12,
+      "line_end": 13,
+      "title": "average_price fails on empty list instead of returning Decimal('0.00')",
+      "rationale": "With an empty list, total / len(prices) divides Decimal 0 by int 0 and raises decimal.DivisionUndefined (an InvalidOperation). The ticket explicitly requires Decimal('0.00') for empty baskets, which are common.",
+      "recommendation": "Add `if not prices: return Decimal('0.00')` before the division.",
+      "confidence": "high",
+      "evidence": "return (total / len(prices)).quantize(Decimal(\"0.01\"), rounding=ROUND_HALF_UP)",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "testing",
+      "kind": "suggestion",
+      "file": "tests/test_pricing.py",
+      "line_start": 15,
+      "line_end": 17,
+      "title": "No test for empty list or rounding behavior",
+      "rationale": "The only test covers a simple two-item case. The acceptance criteria require empty-list behavior, and that case is untested (and currently broken). Rounding is also untested.",
+      "recommendation": "Add tests: average_price([]) == Decimal('0.00'), and a rounding case such as [1.00, 1.00, 1.01] -> 1.00 or a half-up case.",
+      "confidence": "high",
+      "evidence": "def test_average_price():\n    from app.pricing import average_price\n    assert average_price([Decimal(\"1.00\"), Decimal(\"2.00\")]) == Decimal(\"1.50\")",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": [
+        "This PR also changes test file(s) tests/test_pricing.py; verify before treating tests as missing."
+      ]
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/pricing.py",
+        "status": "modified",
+        "additions": 4,
+        "deletions": 0
+      },
+      {
+        "path": "tests/test_pricing.py",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "high": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 1,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}

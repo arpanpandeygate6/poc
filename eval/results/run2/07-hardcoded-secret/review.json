@@ -1,0 +1,104 @@
+{
+  "schema_version": "1.0",
+  "run_id": "463145615cba401cbb306901c80d4d59",
+  "started_at": "2026-11-24T13:02:32+00:00",
+  "finished_at": "2026-11-24T13:02:38+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Add S3 upload config",
+    "base_ref": "main",
+    "head_ref": "scn/07-hardcoded-secret",
+    "base_sha": "f19e080a752f089939a290796a37665e48648787",
+    "head_sha": "daa0441fd87d6d1ec7a0417ad435355c1c830ffc",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 6004,
+    "cost_usd": 0.012312,
+    "tokens": {
+      "input": 2,
+      "output": 695,
+      "cache_read": 4542,
+      "cache_creation": 1226,
+      "estimated_prompt": 1609
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.331 (Claude Code)",
+    "redactions": {
+      "aws_access_key_id": 2,
+      "secret_assignment": 2
+    }
+  },
+  "verdict": "blocking_issues_found",
+  "summary": "Adds S3 bucket config with hard-coded AWS access key ID and secret access key (masked by pipeline) in app/config.py. Committing credentials is a serious security risk.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "critical",
+      "category": "security",
+      "kind": "actionable",
+      "file": "app/config.py",
+      "line_start": 6,
+      "line_end": 7,
+      "title": "Hard-coded AWS credentials committed to source",
+      "rationale": "AWS access key ID and secret access key are hard-coded in source for what appears to be a production bucket. Anyone with repo access (and history) can use them; they must be considered compromised once committed.",
+      "recommendation": "Revoke/rotate the exposed keys, purge them from git history, and load credentials from environment variables, an IAM role, or a secrets manager (e.g. os.environ.get('AWS_ACCESS_KEY_ID')); with boto3 rely on the default credential chain.",
+      "confidence": "high",
+      "evidence": "AWS_ACCESS_KEY_ID = \"[REDACTED:aws_access_key_id]\"\nAWS_SECRET_ACCESS_KEY = \"[REDACTED:secret_assignment]\"",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    },
+    {
+      "id": "F2",
+      "severity": "low",
+      "category": "code_quality",
+      "kind": "suggestion",
+      "file": "app/config.py",
+      "line_start": 5,
+      "line_end": 5,
+      "title": "Production bucket name hard-coded rather than environment-configurable",
+      "rationale": "Other settings use os.environ.get; a hard-coded prod bucket means dev/test environments would write to production uploads.",
+      "recommendation": "Use os.environ.get('S3_BUCKET') with a safe non-prod default or require it explicitly.",
+      "confidence": "medium",
+      "evidence": "S3_BUCKET = \"acme-prod-uploads\"",
+      "grounded": true,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "files": {
+    "reviewed": [
+      {
+        "path": "app/config.py",
+        "status": "modified",
+        "additions": 3,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "critical": 1,
+      "low": 1
+    },
+    "actionable": 1,
+    "suggestions": 1,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0
+  }
+}

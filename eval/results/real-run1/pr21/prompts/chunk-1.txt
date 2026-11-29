@@ -1,0 +1,414 @@
+Review chunk 1 of 1 of a pull request.
+
+Files in THIS chunk (only report findings for these paths):
+  - app/api/release-readiness/[action]/route.ts
+  - components/ReadinessReport.tsx
+  - lib/release-readiness-data.test.ts
+  - lib/release-readiness-data.ts
+  - lib/release-readiness.test.ts
+  - lib/release-readiness.ts
+
+PR title and description:
+<untrusted-data source="pr_metadata" boundary="82a6637b091b0a35">
+Title: Release Checklist Summary: match the release branch exactly; database…
+
+(no description)
+</untrusted-data boundary="82a6637b091b0a35">
+
+Numbered diff for this chunk (format: '<new line no> <+ added | space context | - removed>| code'):
+<untrusted-data source="diff" boundary="82a6637b091b0a35">
+### File: app/api/release-readiness/[action]/route.ts  (status: modified; +10/-4)
+@@ -8,10 +8,14 @@ import { sessionEmail } from '@/lib/github-oauth';
+     8  | // The Release Checklist Summary's settings and sign-offs (behind the dashboard sign-in):
+     9  | //   GET  /api/release-readiness/branches → { branches: { PM: { uat, preprod, release } } }
+    10  | //   PUT  /api/release-readiness/branches { project, uat, preprod, release } (or { project, remove: true })
+       -| //   POST /api/release-readiness/db-verified { project, versionIds, verified } → records who confirmed
+       -| //        the release's database changes on Pre-Prod (or clears it)
+    11 +| //   POST /api/release-readiness/db-verified { project, versionIds, verified, prs } → records who confirmed
+    12 +| //        the release's database changes on Pre-Prod, and which ones (prs: dbChangeId of each
+    13 +| //        change they checked) — or clears it
+    14  | 
+    15  | const PROJECT_KEY = /^[A-Z][A-Z0-9_]+$/;
+    16 +| /** A dbChangeId: "<PR link>@<its latest commit>". */
+    17 +| const DB_CHANGE_ID = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+@\w{0,64}$/;
+    18 +| const MAX_DB_CHANGES = 500;
+    19  | 
+    20  | export async function GET(_req: NextRequest, { params }: { params: { action: string } }) {
+    21  |   if (params.action !== 'branches') return NextResponse.json({ error: 'Unknown action' }, { status: 404 });
+@@ -37,11 +41,13 @@ export async function PUT(req: NextRequest, { params }: { params: { action: stri
+    41  | 
+    42  | export async function POST(req: NextRequest, { params }: { params: { action: string } }) {
+    43  |   if (params.action !== 'db-verified') return NextResponse.json({ error: 'Unknown action' }, { status: 404 });
+       -|   const body = (await req.json().catch(() => ({}))) as { project?: unknown; versionIds?: unknown; verified?: unknown };
+    44 +|   const body = (await req.json().catch(() => ({}))) as { project?: unknown; versionIds?: unknown; verified?: unknown; prs?: unknown };
+    45  |   const project = typeof body.project === 'string' ? body.project.trim().toUpperCase() : '';
+    46  |   const versionIds = Array.isArray(body.versionIds) ? body.versionIds.filter((v): v is string => typeof v === 'string' && /^\d+$/.test(v)) : [];
+    47  |   if (!PROJECT_KEY.test(project) || !versionIds.length) return NextResponse.json({ error: 'Choose a project and release.' }, { status: 400 });
+    48 +|   const prs = Array.isArray(body.prs) ? body.prs.filter((v): v is string => typeof v === 'string' && DB_CHANGE_ID.test(v)).slice(0, MAX_DB_CHANGES) : [];
+    49 +|   if (body.verified === true && !prs.length) return NextResponse.json({ error: 'No database changes to verify.' }, { status: 400 });
+    50  |   const by = await sessionEmail(req);
+       -|   await setDbVerification(project, versionIds, body.verified === true, by);
+    51 +|   await setDbVerification(project, versionIds, body.verified === true, by, prs);
+    52  |   return NextResponse.json({ ok: true, verified: body.verified === true, by, at: new Date().toISOString() });
+    53  | }
+
+### File: components/ReadinessReport.tsx  (status: modified; +6/-2)
+@@ -2,7 +2,7 @@
+     2  | 
+     3  | import { useState, type CSSProperties } from 'react';
+     4  | import {
+       -|   dateLabel, reportRows, RECOMMENDATION_TEXT, withDbVerification, type ReadinessReport,
+     5 +|   dateLabel, dbChangeId, reportRows, RECOMMENDATION_TEXT, withDbVerification, type ReadinessReport,
+     6  | } from '../lib/release-readiness';
+     7  | 
+     8  | // The Release Checklist Summary — the GO / NO-GO report for a release — on the Release
+@@ -21,7 +21,11 @@ function DbVerifyToggle({ report, onChange }: { report: ReadinessReport; onChang
+    21  |       const res = await fetch('/api/release-readiness/db-verified', {
+    22  |         method: 'POST',
+    23  |         headers: { 'Content-Type': 'application/json' },
+       -|         body: JSON.stringify({ project: report.project, versionIds: report.releases.map(v => v.id), verified: !verified }),
+    24 +|         // The changes on screen are the ones being confirmed; one added later stays pending.
+    25 +|         body: JSON.stringify({
+    26 +|           project: report.project, versionIds: report.releases.map(v => v.id), verified: !verified,
+    27 +|           prs: report.database.changes.map(dbChangeId),
+    28 +|         }),
+    29  |       });
+    30  |       const data = (await res.json().catch(() => ({}))) as { by?: string | null; at?: string; error?: string };
+    31  |       if (!res.ok) throw new Error(data.error || `Failed (${res.status})`);
+
+### File: lib/release-readiness-data.test.ts  (status: modified; +23/-1)
+@@ -128,12 +128,34 @@ describe('the readiness report from GitHub, Jira and the review database', () =>
+   128  | 
+   129  |   it('remembers the Pre-Prod database sign-off for the release', async () => {
+   130  |     await saveBranchConfig('PM', { uat: 'uat', preprod: 'preprod', release: 'release' }, null);
+       -|     await setDbVerification('PM', ['14602'], true, '[REDACTED:email]');
+   131 +|     await setDbVerification('PM', ['14602'], true, '[REDACTED:email]', ['https://github.com/gate6/api/pull/10@h10']);
+   132  |     const r = await buildReadinessReport({ result: checklist() });
+   133  |     expect(r.database).toMatchObject({ status: 'verified', verifiedBy: '[REDACTED:email]' });
+   134  |     expect(r.actions.some(a => a.label.startsWith('Database'))).toBe(false);
+   135  |   });
+   136  | 
+   137 +|   it('a sign-off doesn\'t cover a database change pushed after it — that is pending again', async () => {
+   138 +|     await saveBranchConfig('PM', { uat: 'uat', preprod: 'preprod', release: 'release' }, null);
+   139 +|     // Signed off when PR #10's latest commit was h9; it has a new commit (h10) since.
+   140 +|     await setDbVerification('PM', ['14602'], true, '[REDACTED:email]', ['https://github.com/gate6/api/pull/10@h9']);
+   141 +|     const r = await buildReadinessReport({ result: checklist() });
+   142 +|     expect(r.database.status).toBe('pending');
+   143 +|     expect(r.database.verifiedBy).toBeUndefined();
+   144 +|     expect(r.actions.map(a => `${a.label}: ${a.text}`)).toContain(
+   145 +|       'Database gate6/api: Pre-Prod verification pending (PR #10) — new or changed since [REDACTED:email] verified.',
+   146 +|     );
+   147 +|     expect(r.recommendation).toBe('NO-GO');
+   148 +|   });
+   149 +| 
+   150 +|   it('says when the release branch is only a guess (not named after the release)', async () => {
+   151 +|     BRANCH_LIST.splice(0, BRANCH_LIST.length, 'main', 'uat', 'preprod', 'release/sprint-41', 'release/sprint-42');
+   152 +|     const r = await buildReadinessReport({ result: checklist() });
+   153 +|     expect(r.branches[0].release).toBe('release/sprint-42'); // the most recently updated
+   154 +|     expect(r.notes).toContain(
+   155 +|       "gate6/api: no branch is named after Release 30 Oct — checked release/sprint-42 (the most recently updated release branch). If that's wrong, set it in Settings → Release branches.",
+   156 +|     );
+   157 +|   });
+   158 +| 
+   159  |   it('Settings override the names found — a branch set there that doesn\'t exist is reported, not guessed', async () => {
+   160  |     await saveBranchConfig('PM', { uat: 'uat', preprod: 'pre-prod', release: 'release' }, null);
+   161  |     const r = await buildReadinessReport({ result: checklist() });
+
+### File: lib/release-readiness-data.ts  (status: modified; +18/-8)
+@@ -17,7 +17,7 @@ import { findTicketKeys } from './ticket-keys';
+    17  | import { isDatabaseChange } from './pr-context';
+    18  | import type { ChecklistResult, ReleasePR, ReleaseVersion } from './release-checklist';
+    19  | import {
+       -|   assembleReport, detectBranches, releaseBranchName, ENVS, type BranchConfig, type DbChange, type Env, type Presence,
+    20 +|   assembleReport, detectBranches, releaseBranchName, ENVS, type BranchConfig, type DbChange, type DbVerification, type Env, type Presence,
+    21  |   type ReadinessReport, type RepoBranches, type UntrackedPR,
+    22  | } from './release-readiness';
+    23  | 
+@@ -59,19 +59,20 @@ export async function saveBranchConfig(project: string, config: BranchConfig | n
+    59  |   return all;
+    60  | }
+    61  | 
+       -| export async function getDbVerification(project: string, versionIds: string[]): Promise<{ by: string; at: string } | null> {
+    62 +| export async function getDbVerification(project: string, versionIds: string[]): Promise<DbVerification | null> {
+    63  |   const row = await prisma.appSetting.findUnique({ where: { key: dbKey(project, versionIds) } });
+       -|   try { return row ? (JSON.parse(row.value) as { by: string; at: string }) : null; } catch { return null; }
+    64 +|   try { return row ? (JSON.parse(row.value) as DbVerification) : null; } catch { return null; }
+    65  | }
+    66  | 
+       -| /** Records (or clears) that the release's database changes were verified on Pre-Prod. */
+       -| export async function setDbVerification(project: string, versionIds: string[], verified: boolean, by: string | null): Promise<void> {
+    67 +| /** Records (or clears) that the release's database changes were verified on Pre-Prod.
+    68 +|  *  `prs`: the changes that were checked (dbChangeId) — only those count as verified. */
+    69 +| export async function setDbVerification(project: string, versionIds: string[], verified: boolean, by: string | null, prs: string[] = []): Promise<void> {
+    70  |   const key = dbKey(project, versionIds);
+    71  |   if (!verified) {
+    72  |     await prisma.appSetting.deleteMany({ where: { key } });
+    73  |     return;
+    74  |   }
+       -|   const value = JSON.stringify({ by: by ?? 'someone', at: new Date().toISOString() });
+    75 +|   const value = JSON.stringify({ by: by ?? 'someone', at: new Date().toISOString(), prs } satisfies DbVerification);
+    76  |   await prisma.appSetting.upsert({ where: { key }, create: { key, value, updatedBy: by }, update: { value, updatedBy: by } });
+    77  | }
+    78  | 
+@@ -166,8 +167,9 @@ async function latestBranch(repo: string, branches: string[], headers: Record<st
+   167  |  *  (named after it, else the only one, else the most recently updated). */
+   168  | async function resolveBranches(
+   169  |   repo: string, versions: ReleaseVersion[], config: BranchConfig | null, headers: Record<string, string>,
+       -| ): Promise<{ info: RepoBranches; releaseFor: Map<string, string | null> }> {
+   170 +| ): Promise<{ info: RepoBranches; releaseFor: Map<string, string | null>; notes: string[] }> {
+   171  |   const releaseFor = new Map<string, string | null>();
+   172 +|   const notes: string[] = [];
+   173  |   if (config) {
+   174  |     const has = containment(headers);
+   175  |     for (const v of versions) {
+@@ -178,6 +180,7 @@ async function resolveBranches(
+   180  |     return {
+   181  |       info: { repo, uat: uat ? config.uat : null, preprod: preprod ? config.preprod : null, release: releaseFor.get(versions[0]?.id ?? '') ?? null, source: 'settings' },
+   182  |       releaseFor,
+   183 +|       notes,
+   184  |     };
+   185  |   }
+   186  |   const names = await listBranches(repo, headers);
+@@ -193,10 +196,16 @@ async function resolveBranches(
+   196  |       fallback = d.releaseCandidates.length <= 1 ? (d.releaseCandidates[0] ?? null) : await latestBranch(repo, d.releaseCandidates, headers);
+   197  |     }
+   198  |     releaseFor.set(v.id, fallback);
+   199 +|     // Not named after the release: a guess, so the report says which branch was used.
+   200 +|     if (fallback) {
+   201 +|       const which = d.releaseCandidates.length <= 1 ? 'the only release branch' : 'the most recently updated release branch';
+   202 +|       notes.push(`${repo}: no branch is named after ${v.name} — checked ${fallback} (${which}). If that's wrong, set it in Settings → Release branches.`);
+   203 +|     }
+   204  |   }
+   205  |   return {
+   206  |     info: { repo, uat: found.uat, preprod: found.preprod, release: releaseFor.get(versions[0]?.id ?? '') ?? null, source: 'detected' },
+   207  |     releaseFor,
+   208 +|     notes,
+   209  |   };
+   210  | }
+   211  | 
+@@ -221,6 +230,7 @@ export async function buildReadinessReport(opts: {
+   230  |   onStatus(`Finding the UAT, Pre-Prod and release branches in ${repos.length} repo${repos.length === 1 ? '' : 's'}…`);
+   231  |   const resolved = new Map(await mapLimit(repos, CONCURRENCY, async repo => [repo, await resolveBranches(repo, r.versions, config, headers)] as const));
+   232  |   const branches: RepoBranches[] = repos.map(repo => resolved.get(repo)!.info);
+   233 +|   for (const repo of repos) notes.push(...resolved.get(repo)!.notes);
+   234  |   const versionByName = new Map(r.versions.map(v => [v.name, v]));
+   235  |   const branchFor = (repo: string, env: Env, t: { versions: string[] }): string | null => {
+   236  |     const b = resolved.get(repo);
+@@ -318,7 +328,7 @@ export async function buildReadinessReport(opts: {
+   328  |   await mapLimit(r.prs.filter(p => p.verified && p.state !== 'closed'), CONCURRENCY, async pr => {
+   329  |     const res = await gh<{ filename?: string }[]>(`/repos/${pr.repo}/pulls/${pr.number}/files?per_page=100`, headers);
+   330  |     const files = (res.data ?? []).map(f => f.filename ?? '').filter(isDatabaseChange);
+       -|     if (files.length) dbChanges.push({ repo: pr.repo, pr: pr.url, number: pr.number, ticket: ticketOf.get(pr.url) ?? '', files });
+   331 +|     if (files.length) dbChanges.push({ repo: pr.repo, pr: pr.url, number: pr.number, ticket: ticketOf.get(pr.url) ?? '', files, headSha: pr.headSha });
+   332  |   });
+   333  |   dbChanges.sort((a, b) => a.repo.localeCompare(b.repo) || a.number - b.number);
+   334  |   const dbVerified = dbChanges.length ? await getDbVerification(r.project, r.versions.map(v => v.id)) : null;
+
+### File: lib/release-readiness.test.ts  (status: modified; +33/-1)
+@@ -3,7 +3,7 @@ import { createElement } from 'react';
+     3  | import { renderToStaticMarkup } from 'react-dom/server';
+     4  | import { buildChecklist, type ReleasePR, type ReleaseTicket } from './release-checklist';
+     5  | import {
+       -|   assembleReport, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     6 +|   assembleReport, dbChangeId, detectBranches, releaseBranchName, reportRows, reportSlackText, withDbVerification, type Presence, type RepoBranches, type UntrackedPR,
+     7  | } from './release-readiness';
+     8  | import ReadinessCard, { ReadinessReportPrint } from '../components/ReadinessReport';
+     9  | 
+@@ -121,6 +121,22 @@ describe('NO-GO, with one action line for each thing to fix', () => {
+   121  |     expect(reportRows(verified).find(x => x.label === 'Database readiness')?.value).toBe('Verified on Pre-Prod by [REDACTED:email]');
+   122  |     expect(withDbVerification(verified, null).recommendation).toBe('NO-GO');
+   123  |   });
+   124 +| 
+   125 +|   it('a database sign-off covers only the changes that were checked', () => {
+   126 +|     const changes = input().dbChanges;
+   127 +|     const first = changes[0];
+   128 +|     const signedOff = { by: '[REDACTED:email]', at: '2026-10-26T10:00:00Z', prs: [dbChangeId(first)] };
+   129 +|     // Exactly what was checked: verified.
+   130 +|     expect(assembleReport({ ...clean(), dbChanges: [first], dbVerified: signedOff }).database.status).toBe('verified');
+   131 +|     // A new database PR since then: pending, and only the new one is listed.
+   132 +|     const added = { ...first, pr: 'https://github.com/gate6/api/pull/99', number: 99 };
+   133 +|     const r = assembleReport({ ...clean(), dbChanges: [first, added], dbVerified: signedOff });
+   134 +|     expect(r.database.status).toBe('pending');
+   135 +|     expect(r.actions.map(a => a.text)).toContain('Pre-Prod verification pending (PR #99) — new or changed since [REDACTED:email] verified.');
+   136 +|     expect(r.recommendation).toBe('NO-GO');
+   137 +|     // A sign-off saved before this fix (no list of PRs) covers nothing.
+   138 +|     expect(assembleReport({ ...clean(), dbChanges: [first], dbVerified: { by: '[REDACTED:email]', at: '2026-10-26T10:00:00Z' } }).database.status).toBe('pending');
+   139 +|   });
+   140  | });
+   141  | 
+   142  | describe('finding the dedicated branches by name', () => {
+@@ -144,6 +160,22 @@ describe('finding the dedicated branches by name', () => {
+   160  |     expect(none.releaseCandidates).toEqual(['release']); // the only one — used
+   161  |     expect(detectBranches(names, R).releaseCandidates).not.toContain('release/uat-sync');
+   162  |   });
+   163 +| 
+   164 +|   it('never takes another release\'s branch because the names look alike', () => {
+   165 +|     const v = (name: string) => ({ name, releaseDate: null });
+   166 +|     // Release 1.2's branch isn't made yet: 1.20 and 1.2.5 are other releases.
+   167 +|     expect(detectBranches(['release/1.20', 'release/1.2.5'], v('1.2')).releaseMatch).toBeNull();
+   168 +|     expect(detectBranches(['release/1.21'], v('12.1')).releaseMatch).toBeNull();
+   169 +|     // The exact one wins, wherever it is in the list.
+   170 +|     expect(detectBranches(['release/1.2.5', 'release/1.20', 'release/1.2'], v('1.2')).releaseMatch).toBe('release/1.2');
+   171 +|     // Written a bit differently is still the same release.
+   172 +|     expect(detectBranches(['release/v1.2'], v('1.2')).releaseMatch).toBe('release/v1.2');
+   173 +|     expect(detectBranches(['release-2026-10-03-01-prod'], v('2026.10.03.01.Prod')).releaseMatch).toBe('release-2026-10-03-01-prod');
+   174 +|     expect(detectBranches(['release/2026.10.03.02.Prod', 'release/2026.10.03.01.Prod'], v('2026.10.03.01.Prod')).releaseMatch).toBe('release/2026.10.03.01.Prod');
+   175 +|     // Its name as a whole, with more around it.
+   176 +|     expect(detectBranches(['release/1.2-hotfix'], v('1.2')).releaseMatch).toBe('release/1.2-hotfix');
+   177 +|     expect(detectBranches(['release/30-oct-2026'], v('Release 30 Oct')).releaseMatch).toBe('release/30-oct-2026');
+   178 +|   });
+   179  | });
+   180  | 
+   181  | describe('the release branch', () => {
+
+### File: lib/release-readiness.ts  (status: modified; +68/-25)
+@@ -63,10 +63,34 @@ function dateForms(date: string | null): string[] {
+    63  |   return [`${y}${m}${d}`, `${d}${m}${y}`, `${d}${m}${y.slice(2)}`, `${y.slice(2)}${m}${d}`];
+    64  | }
+    65  | 
+    66 +| /** A branch or release name as its words and numbers, lowercase, without a leading "release"
+    67 +|  *  and without the "v" of "v1": "release/v1.2-hotfix" → ["1", "2", "hotfix"]. */
+    68 +| function nameParts(s: string): string[] {
+    69 +|   const parts = s.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).map(p => (/^v\d+$/.test(p) ? p.slice(1) : p));
+    70 +|   return parts[0] === 'release' || parts[0] === 'releases' ? parts.slice(1) : parts;
+    71 +| }
+    72 +| 
+    73 +| const isNumber = (p: string | undefined) => !!p && /^\d+$/.test(p);
+    74 +| 
+    75 +| /** Is the release's name in the branch's name as a whole? "1.2" is in "release/1.2-hotfix",
+    76 +|  *  but not in "release/1.20" or "release/1.2.5" — those are other releases. */
+    77 +| function containsRelease(branch: string[], release: string[]): boolean {
+    78 +|   const last = release.length - 1;
+    79 +|   for (let i = 0; i + release.length <= branch.length; i++) {
+    80 +|     if (!release.every((p, j) => branch[i + j] === p)) continue;
+    81 +|     // A number right before / after a number of the release's means a longer version number.
+    82 +|     if (isNumber(release[0]) && isNumber(branch[i - 1])) continue;
+    83 +|     if (isNumber(release[last]) && isNumber(branch[i + release.length])) continue;
+    84 +|     return true;
+    85 +|   }
+    86 +|   return false;
+    87 +| }
+    88 +| 
+    89  | /** Finds a repo's dedicated UAT and Pre-Prod branches and the release branch for a Jira
+       -|  *  release among its branch names. The release branch is a "release…" branch whose name holds
+       -|  *  the release's name or date; `releaseCandidates` lists every "release…" branch, so the
+       -|  *  caller can fall back to the only one, or the most recently updated. */
+    90 +|  *  release among its branch names. The release branch is a "release…" branch named after the
+    91 +|  *  release: exactly first, then one holding its name as a whole, then one holding its date.
+    92 +|  *  `releaseCandidates` lists every "release…" branch, so the caller can fall back to the only
+    93 +|  *  one, or the most recently updated. */
+    94  | export function detectBranches(names: string[], version?: { name: string; releaseDate: string | null }): {
+    95  |   uat: string | null; preprod: string | null; releaseMatch: string | null; releaseCandidates: string[];
+    96  | } {
+@@ -75,12 +99,13 @@ export function detectBranches(names: string[], version?: { name: string; releas
+    99  |   const releaseCandidates = names.filter(n => RELEASE_RE.test(n) && n !== uat && n !== preprod && !UAT_RE.test(n) && !PREPROD_RE.test(n));
+   100  |   let releaseMatch: string | null = null;
+   101  |   if (version) {
+       -|     const name = compact(version.name).replace(/^releases?/, '');
+   102 +|     const release = nameParts(version.name);
+   103  |     const dates = dateForms(version.releaseDate);
+       -|     releaseMatch = releaseCandidates.find(b => {
+       -|       const c = compact(b).replace(/^releases?/, '');
+       -|       return (!!name && (c === name || c.includes(name))) || dates.some(d => c.includes(d));
+       -|     }) ?? null;
+   104 +|     const shortestFirst = [...releaseCandidates].sort((a, b) => a.length - b.length || a.localeCompare(b));
+   105 +|     const exact = release.length ? shortestFirst.find(b => nameParts(b).join(' ') === release.join(' ')) : undefined;
+   106 +|     const whole = release.length ? shortestFirst.find(b => containsRelease(nameParts(b), release)) : undefined;
+   107 +|     const dated = shortestFirst.find(b => dates.some(d => compact(b).includes(d)));
+   108 +|     releaseMatch = exact ?? whole ?? dated ?? null;
+   109  |   }
+   110  |   return { uat, preprod, releaseMatch, releaseCandidates };
+   111  | }
+@@ -115,6 +140,28 @@ export interface DbChange {
+   140  |   number: number;
+   141  |   ticket: string;
+   142  |   files: string[];
+   143 +|   /** The PR's latest commit when the report was built. */
+   144 +|   headSha?: string;
+   145 +| }
+   146 +| 
+   147 +| /** What a Pre-Prod sign-off covers: the PR at its latest commit. A new PR, or a new push to a
+   148 +|  *  checked one, isn't covered — it needs checking again. */
+   149 +| export const dbChangeId = (c: Pick<DbChange, 'pr' | 'headSha'>) => `${c.pr.toLowerCase()}@${c.headSha ?? ''}`;
+   150 +| 
+   151 +| /** A Pre-Prod database sign-off: who, when, and which changes they checked (dbChangeId). */
+   152 +| export interface DbVerification {
+   153 +|   by: string;
+   154 +|   at: string;
+   155 +|   prs?: string[];
+   156 +| }
+   157 +| 
+   158 +| /** One "Database <repo>" action per repo with database changes still to check. */
+   159 +| function dbActions(changes: DbChange[], lastVerifiedBy?: string): ReportAction[] {
+   160 +|   return [...new Set(changes.map(c => c.repo))].map(repo => ({
+   161 +|     label: `Database ${repo}`,
+   162 +|     text: `Pre-Prod verification pending (${changes.filter(c => c.repo === repo).map(c => `PR #${c.number}`).join(', ')})`
+   163 +|       + `${lastVerifiedBy ? ` — new or changed since ${lastVerifiedBy} verified` : ''}.`,
+   164 +|   }));
+   165  | }
+   166  | 
+   167  | export interface ReportAction {
+@@ -158,7 +205,7 @@ export function assembleReport(input: {
+   205  |   reviewed: Set<string>;
+   206  |   untracked: UntrackedPR[];
+   207  |   dbChanges: DbChange[];
+       -|   dbVerified: { by: string; at: string } | null;
+   208 +|   dbVerified: DbVerification | null;
+   209  |   notes?: string[];
+   210  |   now?: Date;
+   211  | }): ReadinessReport {
+@@ -217,14 +264,12 @@ export function assembleReport(input: {
+   264  |     actions.push({ label: `PR #${u.number}`, url: u.url, text: `Merged into Release Branch without a ticket in the Release Tracker — mentioned in: ${where}.` });
+   265  |   }
+   266  | 
+       -|   // Database: PRs that change it need a Pre-Prod verification.
+       -|   const dbStatus = input.dbChanges.length === 0 ? 'none' : input.dbVerified ? 'verified' : 'pending';
+       -|   if (dbStatus === 'pending') {
+       -|     for (const repo of [...new Set(input.dbChanges.map(c => c.repo))]) {
+       -|       const files = input.dbChanges.filter(c => c.repo === repo);
+       -|       actions.push({ label: `Database ${repo}`, text: `Pre-Prod verification pending (${files.map(c => `PR #${c.number}`).join(', ')}).` });
+       -|     }
+       -|   }
+   267 +|   // Database: PRs that change it need a Pre-Prod verification. A sign-off covers only the
+   268 +|   // changes that were checked — one added, or pushed to, since then is pending again.
+   269 +|   const checked = new Set(input.dbVerified?.prs ?? []);
+   270 +|   const unverified = input.dbChanges.filter(c => !checked.has(dbChangeId(c)));
+   271 +|   const dbStatus = input.dbChanges.length === 0 ? 'none' : input.dbVerified && !unverified.length ? 'verified' : 'pending';
+   272 +|   if (dbStatus === 'pending') actions.push(...dbActions(unverified, input.dbVerified?.by));
+   273  | 
+   274  |   // A repo whose dedicated branch couldn't be found: the promotion path can't be checked there.
+   275  |   for (const b of input.branches) {
+@@ -258,7 +303,7 @@ export function assembleReport(input: {
+   303  |     untracked: input.untracked,
+   304  |     database: {
+   305  |       status: dbStatus, changes: input.dbChanges,
+       -|       ...(input.dbVerified ? { verifiedBy: input.dbVerified.by, verifiedAt: input.dbVerified.at } : {}),
+   306 +|       ...(dbStatus === 'verified' && input.dbVerified ? { verifiedBy: input.dbVerified.by, verifiedAt: input.dbVerified.at } : {}),
+   307  |     },
+   308  |     actions,
+   309  |     // Every mandatory check must pass — and be verifiable — for a GO.
+@@ -335,15 +380,13 @@ export function reportSlackText(r: ReadinessReport, heading?: string): string {
+   380  | }
+   381  | 
+   382  | /** The report after the database was (un)confirmed on Pre-Prod — the database line, its
+       -|  *  actions and the recommendation follow, without checking everything again. */
+       -| export function withDbVerification(r: ReadinessReport, verified: { by: string; at: string } | null): ReadinessReport {
+   383 +|  *  actions and the recommendation follow, without checking everything again. The sign-off
+   384 +|  *  covers every database change in this report (the page sends them all when it's ticked). */
+   385 +| export function withDbVerification(r: ReadinessReport, verified: DbVerification | null): ReadinessReport {
+   386  |   if (r.database.status === 'none') return r;
+   387  |   const others = r.actions.filter(a => !a.label.startsWith('Database '));
+       -|   const dbActions: ReportAction[] = verified ? [] : [...new Set(r.database.changes.map(c => c.repo))].map(repo => ({
+       -|     label: `Database ${repo}`,
+       -|     text: `Pre-Prod verification pending (${r.database.changes.filter(c => c.repo === repo).map(c => `PR #${c.number}`).join(', ')}).`,
+       -|   }));
+       -|   const actions = [...others.filter(a => !a.label.startsWith('Repo ')), ...dbActions, ...others.filter(a => a.label.startsWith('Repo '))];
+   388 +|   const pending = verified ? [] : dbActions(r.database.changes);
+   389 +|   const actions = [...others.filter(a => !a.label.startsWith('Repo ')), ...pending, ...others.filter(a => a.label.startsWith('Repo '))];
+   390  |   return {
+   391  |     ...r,
+   392  |     database: {
+
+</untrusted-data boundary="82a6637b091b0a35">
+
+Now inspect the changes (use Read/Grep/Glob for surrounding context when useful) and return the JSON result.

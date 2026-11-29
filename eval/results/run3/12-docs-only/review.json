@@ -1,0 +1,85 @@
+{
+  "schema_version": "1.0",
+  "run_id": "4a7ba8c4952d4cfb99c3394a0b8fbcfb",
+  "started_at": "2026-11-29T12:50:27+00:00",
+  "finished_at": "2026-11-29T12:50:35+00:00",
+  "pr": {
+    "source": "local",
+    "repo": null,
+    "number": null,
+    "url": null,
+    "title": "Document local development setup",
+    "base_ref": "main",
+    "head_ref": "scn/12-docs-only",
+    "base_sha": "6c77f7fc5b6d39d3da57a1fe3dc80c03e2b38a2c",
+    "head_sha": "167f85c047719c3c4b36bbdce4a8e0685ee1dc40",
+    "ticket": null
+  },
+  "execution": {
+    "status": "completed",
+    "status_reason": "all reviewable files reviewed",
+    "errors": [],
+    "chunks_total": 1,
+    "chunks_succeeded": 1,
+    "duration_ms": 7685,
+    "cost_usd": 0.018473,
+    "tokens": {
+      "input": 6,
+      "output": 918,
+      "cache_read": 16407,
+      "cache_creation": 1910,
+      "estimated_prompt": 1597
+    },
+    "model": "sonnet",
+    "claude_cli_version": "2.1.332 (Claude Code)",
+    "redactions": {}
+  },
+  "verdict": "changes_suggested",
+  "summary": "README gains a Development section with venv creation, `pip install -e .[dev]`, and pytest. The repository has no packaging metadata, so the install step cannot work as documented.",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "medium",
+      "category": "correctness",
+      "kind": "actionable",
+      "file": "README.md",
+      "line_start": 6,
+      "line_end": 6,
+      "title": "Documented `pip install -e .[dev]` cannot work: no packaging metadata in repo",
+      "rationale": "The repo tree has no pyproject.toml, setup.py or setup.cfg, so an editable install fails and there is no `dev` extra. Following the instructions fails at this step. Unquoted `.[dev]` also breaks in zsh because of globbing.",
+      "recommendation": "Add pyproject.toml with a `dev` extra (pytest), or change the docs to `pip install pytest` and run `pytest` from the repo root. Quote the extra as `'.[dev]'` if kept.",
+      "confidence": "high",
+      "evidence": "pip install -e .[dev]",
+      "grounded": true,
+      "needs_confirmation": false,
+      "chunks": [
+        1
+      ],
+      "notes": []
+    }
+  ],
+  "signals": [],
+  "files": {
+    "reviewed": [
+      {
+        "path": "README.md",
+        "status": "modified",
+        "additions": 6,
+        "deletions": 0
+      }
+    ],
+    "skipped": []
+  },
+  "stats": {
+    "findings_by_severity": {
+      "medium": 1
+    },
+    "actionable": 1,
+    "suggestions": 0,
+    "dropped_ungrounded": 0,
+    "duplicates_merged": 0,
+    "downgraded": 0,
+    "severity_capped": 0,
+    "needs_confirmation": 0
+  }
+}
