@@ -1,0 +1,213 @@
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "groq",
+  "case": "10261",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the code spreads `{ \"existingInvoiceId\": $scope.invoiceId }` without checking that `$scope.invoiceId` is set; an undefined ID may be sent to the backend → add a guard to ensure `$scope.invoiceId` is present before including it. Also occurs in `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` where `$scope.existingInvoiceIdForRecreate` is used without validation. {missing-validation}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — When `closeJob` is invoked directly with `recreateInvoice=true` (e.g., from the “Yes, close and create another invoice” button), `$scope.existingInvoiceIdForRecreate` may be undefined because it is only set in `checkInvoiceExist`. This leads to sending an undefined `existingInvoiceId` to the backend, causing a failure. → ensure `existingInvoiceId` is set or validate before sending. (Same in `admin/scripts/controllers/technician-route/technicianRouteController.js:3286`.) {logic-error}"
+  ],
+  "medium": [],
+  "low": [],
+  "dropped": [],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the cod",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — When `closeJob` is invoked directly w"
+  ],
+  "seconds": 336.8,
+  "calls": 10,
+  "inputTokens": 47989,
+  "outputTokens": 10666,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T05:33:44.527Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "groq",
+  "case": "10261",
+  "run": 2,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — sends `existingInvoiceId` from `$scope.invoiceId` without verifying it is defined; add a check before including it → {missing-validation}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate` is set only when an invoice exists; it is never cleared in the else branch, so a previous value can persist and be used incorrectly → reset or clear this variable when no invoice is found {state-not-reset}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — `$scope.existingInvoiceIdForRecreate` is a single mutable value shared by all jobs; concurrent checks can overwrite it, causing the wrong invoice ID to be sent when recreating an invoice. Store the ID per‑job (e.g., in `postData`) or clear it after use → {stale-state}"
+  ],
+  "medium": [],
+  "low": [],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1505` — when the API returns `INVOICE_ALREADY_EXIST`, the code calls `$scope.oneTimeJo — `$scope.isProcessing` is set back at line 1515, in the finally at line 1514 — it runs after every response",
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate` is never cleared after use; if a later  — the judge: Variable is only set in the branch where an invoice exists and the recreate flag is only true when that popup is shown, preventing use of a stale value"
+  ],
+  "judged": [
+    "REJECTED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate`",
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — sends `existingInvoiceId` from `$scope",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate`",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — `$scope.existingInvoiceIdForRecreate`"
+  ],
+  "seconds": 643.8,
+  "calls": 26,
+  "inputTokens": 96280,
+  "outputTokens": 20345,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T05:44:28.357Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > #10261 (expect: no Critical/High, same verdict every run)
+{
+  "provider": "groq",
+  "case": "10261",
+  "run": 3,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the code sends `\"existingInvoiceId\": $scope.invoiceId` without verifying `$scope.invoiceId` is defined, which can cause invalid API requests → add a check for `$scope.invoiceId` before including the field {missing-validation}"
+  ],
+  "medium": [],
+  "low": [],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate` is set when an invoice exists but never — the judge: existingInvoiceIdForRecreate is only used when recreateInvoice is true, which is set only after this variable has just been assigned, so a stale value cannot be sent"
+  ],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the cod",
+    "REJECTED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate`"
+  ],
+  "seconds": 497.1,
+  "calls": 25,
+  "inputTokens": 91753,
+  "outputTokens": 19734,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T05:52:45.488Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P1-spinner-never-reset
+{
+  "provider": "groq",
+  "case": "P1-spinner-never-reset",
+  "run": 1,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — Please confirm: `$scope.creatingJobInvoice` is never reset to `false` after a successful invoice creation, leaving the flag true indefinitely. (Not proven by the code shown — its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it; not counted as blocking.) {state-not-reset}",
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — Please confirm: this PR removes `$scope.creatingJobInvoice = false;` from `createOneJobInvoice`, which still sets `$scope.creatingJobInvoice` on; it is now set back on fewer paths (1 left) — check every path that used to reset it (code check). (Not proven by the code shown — its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it; not counted as blocking.) {reset-removed}"
+  ],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1480` — `$scope.isProcessing` is set to true but never reset on success path, causing  — `$scope.isProcessing` is set back at line 1515, in the finally at line 1514 — it runs after every response",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — `$scope.creatingJobInvoice` is never reset to `false` after a successful invo — the judge couldn't confirm it: its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it",
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3303` — missing closeInvoiceExistPopup call when withInvoice is false → logic-error — the judge: closeInvoiceExistPopup is called in the else branch.",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobInvoice = false;` from `createOneJobInvoic — the judge couldn't confirm it: its proof (line 3271, 3280) is code this PR didn't change, so it doesn't show the PR causes it"
+  ],
+  "judged": [
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — `$scope.creatingJobInvoice` is never ",
+    "REJECTED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3303` — missing closeInvoiceExistPopup call w",
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobIn"
+  ],
+  "seconds": 896.6,
+  "calls": 26,
+  "inputTokens": 100898,
+  "outputTokens": 33588,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-20b"
+  ],
+  "at": "2026-11-30T06:07:42.143Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P2-wrong-arguments
+{
+  "provider": "groq",
+  "case": "P2-wrong-arguments",
+  "run": 1,
+  "ok": true,
+  "verdict": "NEEDS DISCUSSION",
+  "complete": false,
+  "passes": 2,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3304` — `$scope.createOneJobInvoice` is called with only `recreateInvoice`, missing the required `postData` argument → runtime error _(Not double-checked: the AI model's usage limit was reached.)_ {wrong-arguments}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3266` — uses undefined `response` in error callback → runtime-error. (Same in `admin/scripts/controllers/technician-route/technicianRouteController.js:3312`.) _(Not double-checked: the AI model's usage limit was reached.)_"
+  ],
+  "medium": [],
+  "low": [],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1471` — `isProcessing` remains true when `response.data.message == 'INVOICE_ALREADY_EX — `isProcessing` is set back at line 1515, in the finally at line 1514 — it runs after every response"
+  ],
+  "judged": [],
+  "seconds": 533.5,
+  "calls": 22,
+  "inputTokens": 79915,
+  "outputTokens": 23423,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-20b"
+  ],
+  "at": "2026-11-30T06:16:35.689Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P3-undefined-name
+{
+  "provider": "groq",
+  "case": "P3-undefined-name",
+  "run": 1,
+  "ok": false,
+  "error": "429 Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01kpe84jdjeby858ex4tafa84z` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 196689, Requested 7020. Please try again in 26m42.288s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+  "seconds": 0.3,
+  "calls": 0,
+  "inputTokens": 0,
+  "outputTokens": 0,
+  "costUsd": 0,
+  "models": [],
+  "at": "2026-11-30T06:16:36.008Z"
+}
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+{
+  "provider": "groq",
+  "case": "P4-id-never-set",
+  "run": 1,
+  "ok": false,
+  "error": "429 Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01kpe84jdjeby858ex4tafa84z` service tier `on_demand` on tokens per day (TPD): Limit 200000, Used 196688, Requested 6791. Please try again in 25m2.928s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+  "seconds": 0.3,
+  "calls": 0,
+  "inputTokens": 0,
+  "outputTokens": 0,
+  "costUsd": 0,
+  "models": [],
+  "at": "2026-11-30T06:16:36.292Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests) 2908638ms
+   ✓ GAI-480 engine with groq > #10261 (expect: no Critical/High, same verdict every run) 1477830ms
+   ✓ GAI-480 engine with groq > P1-spinner-never-reset 896657ms
+   ✓ GAI-480 engine with groq > P2-wrong-arguments 533549ms
+   ✓ GAI-480 engine with groq > P3-undefined-name 317ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  10:58:07
+   Duration  2909.01s (transform 114ms, setup 0ms, collect 185ms, tests 2908.64s, environment 0ms, prepare 34ms)
+

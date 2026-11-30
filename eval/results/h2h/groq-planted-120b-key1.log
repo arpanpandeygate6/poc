@@ -1,0 +1,127 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P1-spinner-never-reset
+[review-runner] The AI's per-request limit is 8000 tokens, below the configured 32000: set LLM_REQUEST_TOKEN_LIMIT=8000. Until then every review hits "413 Request too large" and the judge can't check the findings of a batch larger than that.
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P1-spinner-never-reset
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P1-spinner-never-reset
+[judge] request failed: 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m6p51k6nemnvnpwvanszm0gd` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 9735, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P1-spinner-never-reset
+{
+  "provider": "groq",
+  "case": "P1-spinner-never-reset",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — after a successful `createOneJobInvoice` call the flag `$scope.creatingJobInvoice` remains true, preventing further actions; reset the flag in the success branch → `{state-not-reset}`",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3266` — error callback uses undefined `response` instead of the `error` argument, causing a runtime exception → replace `response` with `error` {runtime-error}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate` is set when an invoice exists but never reset after use, so a later call to `createOneJobInvoice` with `recreateInvoice=true` may send an outdated invoice ID → clear or reset this scope variable after the invoice recreation flow completes. {state-not-reset}",
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — sends `existingInvoiceId` from `$scope.invoiceId` without checking it is defined → add validation before including the field {missing-validation}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobInvoice = false;` from `createOneJobInvoice`, which still sets `$scope.creatingJobInvoice` on; it is now set back on fewer paths (1 left) — check every path that used to reset it (code check) → keep the reset on that path {reset-removed}"
+  ],
+  "medium": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — when `recreateInvoice` is true the request payload includes `$scope.existingInvoiceIdForRecreate` without checking it is defined; add a guard or validation before spreading it. → {missing-validation}"
+  ],
+  "low": [],
+  "dropped": [],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — after a successful `createOneJobInvoi",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3266` — error callback uses undefined `respon",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate`",
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — sends `existingInvoiceId` from `$scope",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — this PR removes `$scope.creatingJobIn",
+    "CONFIRMED Medium: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3272` — when `recreateInvoice` is true the re"
+  ],
+  "seconds": 510.7,
+  "calls": 16,
+  "inputTokens": 68565,
+  "outputTokens": 15545,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T06:34:28.770Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests | 4 skipped) 510748ms
+   ✓ GAI-480 engine with groq > P1-spinner-never-reset 510748ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  11:55:57
+   Duration  511.53s (transform 164ms, setup 0ms, collect 226ms, tests 510.75s, environment 0ms, prepare 70ms)
+
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+[review-runner] The AI's per-request limit is 8000 tokens, below the configured 32000: set LLM_REQUEST_TOKEN_LIMIT=8000. Until then every review hits "413 Request too large" and the judge can't check the findings of a batch larger than that.
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+[judge] request failed: 413 Request too large for model `openai/gpt-oss-120b` in organization `org_01m6p51k6nemnvnpwvanszm0gd` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 8149, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P4-id-never-set
+{
+  "provider": "groq",
+  "case": "P4-id-never-set",
+  "run": 1,
+  "ok": true,
+  "verdict": "APPROVE",
+  "complete": true,
+  "passes": 4,
+  "blocking": [],
+  "medium": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate` is read here but no line of this file sets it, so it is always undefined (code check) → set it before it is used {never-set}"
+  ],
+  "low": [
+    "- `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — Please confirm: `$scope.existingInvoiceIdForRecreate` is never assigned anywhere, so when `recreateInvoice` is true the request payload includes an undefined `existingInvoiceId`. (Not proven by the code shown — The variable is not assigned anywhere in the shown file, but could be set elsewhere (e.g., in the view); need to search the repository; not counted as blocking.) {logic-error}",
+    "- `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — Please confirm: when `recreateInvoice` is true the code sends `\"existingInvoiceId\": $scope.invoiceId` without checking that `$scope.invoiceId` is defined, which can produce an invalid request. (Not proven by the code shown — The snippet shows no guard for $scope.invoiceId, but other parts of the file may set it; cannot determine from shown code whether it is always defined; not counted as blocking.) {missing-validation}"
+  ],
+  "dropped": [
+    "dropped: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1505` — when `response.data.message == 'INVOICE_ALREADY_EXIST'` the code calls `$scope — `$scope.isProcessing` is set back at line 1515, in the finally at line 1514 — it runs after every response",
+    "downgraded: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate` is never assigned anywhere, so when `re — the judge couldn't confirm it: The variable is not assigned anywhere in the shown file, but could be set elsewhere (e.g., in the view); need to search the repository.",
+    "dropped: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3276` — assumes `$rootScope.routes` is an array and calls `.flat()`, which throws if  — the judge: The file initializes $rootScope.routes as an empty array, ensuring .flat() is safe.",
+    "downgraded: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the code sends `\"existingInvoiceId\": $scope.inv — the judge couldn't confirm it: The snippet shows no guard for $scope.invoiceId, but other parts of the file may set it; cannot determine from shown code whether it is always defined"
+  ],
+  "judged": [
+    "UNSURE High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate`",
+    "REJECTED Medium: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3276` — assumes `$rootScope.routes` is an arr",
+    "UNSURE Medium: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — when `recreateInvoice` is true the cod",
+    "CONFIRMED Medium: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3271` — `$scope.existingInvoiceIdForRecreate`"
+  ],
+  "seconds": 462.6,
+  "calls": 20,
+  "inputTokens": 76061,
+  "outputTokens": 17426,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T06:42:12.291Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests | 4 skipped) 462614ms
+   ✓ GAI-480 engine with groq > P4-id-never-set 462614ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  12:04:29
+   Duration  463.09s (transform 109ms, setup 0ms, collect 177ms, tests 462.61s, environment 0ms, prepare 39ms)
+

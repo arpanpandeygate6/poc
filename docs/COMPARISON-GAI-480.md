@@ -5,7 +5,7 @@ Compared on 2026-11-24 against `gate6/poolbrain-ai-hub` @ `origin/code-review-ag
 ## TL;DR
 
 * **The GAI-480 engine is much more mature** at controlling false positives and variance. Its techniques: program checks, a temperature-0 judge with code lookups, severity capped by category, verdict by rule, a review memory, and team feedback (`/false`, mutes). The engine should be kept; the real question is **which model runs it**.
-* **Groq → Claude inside the engine (2026-11-29):** the engine was run unchanged with Claude Sonnet 5.5. It met 5/7 live-test expectations as is, and 18/19 across 3 rounds once a quoting rule was added to the judge. #10261 got the same verdict in every run. See [HEAD-TO-HEAD.md](HEAD-TO-HEAD.md). The Groq side of that run is still pending (it needs an approved key).
+* **Groq → Claude inside the engine (2026-11-29):** the engine was run unchanged with Claude Sonnet 5.5. It met 5/7 live-test expectations as is, and 18/19 across 3 rounds once a quoting rule was added to the judge. #10261 got the same verdict in every run. See [HEAD-TO-HEAD.md](HEAD-TO-HEAD.md). On the same harness Groq `gpt-oss-120b` met 4/7: all planted bugs caught, but #10261 blocked with false High findings in 3/3 runs (2026-11-30).
 * **Claude did well on GAI-480's own regression gate.** The POC met all 5 of the agent's live-test expectations (#10261 with no false Critical/High in 3 runs; planted bugs P1–P3 caught as High; P4 reported) for $0.24 in total. It did **not** produce the same verdict label in every run (see below).
 * **The POC adds safety features the agent lacks:**
   * secret masking before code leaves the network;

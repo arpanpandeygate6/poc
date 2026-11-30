@@ -73,13 +73,15 @@ Costs come from the CLI's own `total_cost_usd` (list price). Most input is serve
 | #10 no silent failures | 10 files, +264/−28 | no_blocking_issues | 9.6 s | $0.058 | low: after the `Promise.race` timeout, the Jira check keeps running | ✅ true (race doesn't cancel) |
 | #4 temporary Jira token | 1 file, +4/−2 | blocking_issues_found | 4.4 s | $0.012 | **high: a hard-coded personal Jira API token committed as a fallback** | ✅ true. The token was masked before sending (`[REDACTED:atlassian_token]`) and appears in no saved artifact |
 
-**Totals:** 12 PRs in 138 s, **$0.88** (median $0.06 per PR). There were 6 findings: 4 confirmed true, 1 plausible, 0 shown false. The pre-scan had 1 false positive, fixed and covered by a test; afterwards it had 0 hits on 18 real PRs (5,506 added lines). The model raised no false "missing tests" or style findings.
+**Totals:** 12 PRs in 138 s, **$0.88** (median $0.06 per PR). There were 5 findings: 4 confirmed true, 1 plausible, 0 shown false. The pre-scan had 1 false positive, fixed and covered by a test; afterwards it had 0 hits on 18 real PRs (5,506 added lines). The model raised no false "missing tests" or style findings.
 
 **Limits:** these PRs have no labelled ground truth, so this measures false alarms well but **missed bugs only weakly**. One code-review-agent repo isn't the PoolBrain portal/API code the agent reviews in production. A GitHub read-only token would let the same script run on portal PRs that have known GAI-480 outcomes.
 
-## Comparison with the current Code Review Agent (GAI-480): pending
+## Comparison with the current Code Review Agent (GAI-480)
 
-GAI-480 outputs for these scenarios haven't been collected yet. To compare:
+**Done on the agent's own regression cases** ([HEAD-TO-HEAD.md](HEAD-TO-HEAD.md), 2026-11-30): the GAI-480 engine, unchanged, with Groq `gpt-oss-120b` vs Claude Sonnet 5.5. Groq met 4/7 expectations: it caught all 4 planted bugs but blocked the clean PR #10261 in 3/3 runs with false High findings. Claude met 18/19 and approved #10261 6/6. Latency, calls and tokens are recorded for both.
+
+**Not done:** GAI-480 outputs for the 12 synthetic scenarios above. To compare them as well:
 
 1. Run the existing agent on the branches `scn/*` in `eval/.work/repo` (create the repo with `python -m eval.run_eval --build-only`), or on real PRs.
 2. Save each output as `eval/baseline/<scenario-id>.json` in the form `{"findings": [{"file", "line_start", "category", "severity", "kind", "title"}]}`.

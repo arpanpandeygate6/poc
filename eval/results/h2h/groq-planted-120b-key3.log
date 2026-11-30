@@ -1,0 +1,43 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P3-undefined-name
+{
+  "provider": "groq",
+  "case": "P3-undefined-name",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is not defined in this scope, leading to a runtime error when `recreateInvoice` is true. Use the correct variable (e.g., `$scope.existingInvoiceIdForRecreate` or pass the ID as an argument) → fix {runtime-error}",
+    "[High] - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is used here but nothing defines it — not a parameter in scope, not declared, not imported, not built in: a ReferenceError when this line runs (code check) → define it or use the right name {undefined-name}"
+  ],
+  "medium": [],
+  "low": [],
+  "dropped": [],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is not defined in this sco",
+    "CONFIRMED High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `invoiceId` is used here but nothing d"
+  ],
+  "seconds": 223.2,
+  "calls": 5,
+  "inputTokens": 31299,
+  "outputTokens": 5054,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T06:29:41.237Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests | 4 skipped) 223205ms
+   ✓ GAI-480 engine with groq > P3-undefined-name 223204ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  11:55:57
+   Duration  224.00s (transform 136ms, setup 0ms, collect 213ms, tests 223.20s, environment 0ms, prepare 34ms)
+

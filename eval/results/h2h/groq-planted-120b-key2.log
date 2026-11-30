@@ -1,0 +1,55 @@
+[33mThe CJS build of Vite's Node API is deprecated. See https://vite.dev/guide/troubleshooting.html#vite-cjs-node-api-deprecated for more details.[39m
+
+ RUN  v2.1.9 /Users/arpanpandey/poc/eval/.work/hub-export
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P2-wrong-arguments
+[review-runner] The AI's per-request limit is 8000 tokens, below the configured 32000: set LLM_REQUEST_TOKEN_LIMIT=8000. Until then every review hits "413 Request too large" and the judge can't check the findings of a batch larger than that.
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stderr | lib/h2h.live.test.ts > GAI-480 engine with groq > P2-wrong-arguments
+[review-runner] Request too large; re-batching at 8000 tokens (attempt 1/6)
+
+stdout | lib/h2h.live.test.ts > GAI-480 engine with groq > P2-wrong-arguments
+{
+  "provider": "groq",
+  "case": "P2-wrong-arguments",
+  "run": 1,
+  "ok": true,
+  "verdict": "REQUEST CHANGES",
+  "complete": true,
+  "passes": 4,
+  "blocking": [
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3286` — `closeJob` calls `$scope.createOneJobInvoice(recreateInvoice)` after the function signature was changed to `(postData, recreateInvoice)`. The required `postData` argument is omitted, leading to `postData` being `undefined` and a runtime error when accessed. → pass both arguments: `$scope.createOneJobInvoice(postData, recreateInvoice)` {wrong-arguments}",
+    "[High] - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate` is set when an invoice exists but never cleared, so a later recreation may reuse an outdated ID → reset or clear the variable after use {stale-state}"
+  ],
+  "medium": [],
+  "low": [
+    "- `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — Please confirm: `existingInvoiceId` is sent from `$scope.invoiceId` without verifying it is non‑empty; this can cause invalid API requests when recreating an invoice without a prior ID. (Not proven by the code shown — Need to determine if $scope.invoiceId can be empty when recreateInvoice is true; not counted as blocking.) {missing-validation}"
+  ],
+  "dropped": [
+    "downgraded: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `existingInvoiceId` is sent from `$scope.invoiceId` without verifying it is no — the judge couldn't confirm it: Need to determine if $scope.invoiceId can be empty when recreateInvoice is true"
+  ],
+  "judged": [
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3286` — `closeJob` calls `$scope.createOneJob",
+    "UNSURE High: - `admin/scripts/controllers/one-time-job/oneTimeJobOverviewController.js:1483` — `existingInvoiceId` is sent from `$sco",
+    "CONFIRMED High: - `admin/scripts/controllers/technician-route/technicianRouteController.js:3260` — `$scope.existingInvoiceIdForRecreate`"
+  ],
+  "seconds": 428.5,
+  "calls": 15,
+  "inputTokens": 63825,
+  "outputTokens": 13508,
+  "costUsd": null,
+  "models": [
+    "openai/gpt-oss-120b"
+  ],
+  "at": "2026-11-30T06:33:06.515Z"
+}
+
+ ✓ lib/h2h.live.test.ts (5 tests | 4 skipped) 428493ms
+   ✓ GAI-480 engine with groq > P2-wrong-arguments 428493ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 4 skipped (5)
+   Start at  11:55:57
+   Duration  429.27s (transform 176ms, setup 0ms, collect 275ms, tests 428.49s, environment 0ms, prepare 61ms)
+
