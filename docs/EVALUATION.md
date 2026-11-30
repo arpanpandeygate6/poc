@@ -2,7 +2,7 @@
 
 Date: 2026-11-24 · Model: `sonnet` (Claude Code CLI 2.1.331, OAuth login) · Command: `python -m eval.run_eval`
 
-Raw outputs (review.json, review.md, the exact redacted prompts, and run.log for every scenario) are in `eval/results/run1/` and `eval/results/run2/`.
+Raw outputs (review.json, review.md and run.log for every scenario) are in `eval/results/run1/` and `eval/results/run2/`.
 
 ## Results
 

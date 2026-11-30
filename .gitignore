@@ -6,3 +6,5 @@ out/
 eval/.work/
 .DS_Store
 docs/GAI-510-summary.*
+docs/COMPARISON-GAI-480.md
+eval/results/**/prompts/

@@ -167,6 +167,6 @@ prreview/          cli.py, review.py (orchestration), runner.py (claude -p), sou
 tests/             unit + end-to-end tests with a fake claude CLI
 eval/              scenarios.py + run_eval.py (synthetic), real_prs.py (merged PRs from git history),
                    gate6_fixtures.py (GAI-480's fixtures), h2h/ (GAI-480 engine: Groq vs Claude), results/
-docs/              INTEGRATION.md, EVALUATION.md, COMPARISON-GAI-480.md, HEAD-TO-HEAD.md
+docs/              INTEGRATION.md, EVALUATION.md, HEAD-TO-HEAD.md
 examples/          pr-review-poc.workflow.yml.example (not enabled)
 ```
